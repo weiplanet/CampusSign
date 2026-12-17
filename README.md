@@ -16,9 +16,9 @@
 2. **Review.** An owner or admin checks the copy, target screens and schedule before publishing.
 3. **Display.** Open `/pair` on the TV and enter its six-digit code in Studio. The paired browser checks for playlist changes every five seconds.
 
-| English | French | Traditional Chinese |
+| English | French | Simplified Chinese |
 | --- | --- | --- |
-| ![English notice on the player](docs/images/player-en.png) | ![French notice on the player](docs/images/player-fr.png) | ![Traditional Chinese notice on the player](docs/images/player-zh-hant.png) |
+| ![English notice on the player](docs/images/player-en.png) | ![French notice on the player](docs/images/player-fr.png) | ![Simplified Chinese notice on the player](docs/images/player-zh-hans.png) |
 
 <details>
 <summary>See the multilingual editor, media library and screen directory</summary>
@@ -50,7 +50,7 @@ npm run dev
 
 Open [CampusSign](http://localhost:3000) and choose **Explore live demo**. Leave both public Supabase settings unset for this mode.
 
-1. Select **Watch main entrance** to see English, French and Traditional Chinese notices rotate with a two-page visitor guide.
+1. Select **Watch main entrance** to see English, French and Simplified Chinese notices rotate with a two-page visitor guide.
 2. Back in Studio, open **Garden volunteers**, edit its headline and choose **Approve & publish**. Watch the same player tab pick up the change.
 3. Explore ten sample campaigns and six simulated displays across three fictional campuses. Try scheduling a sample file in **Campaigns → Media library** or changing the order under **Screens**.
 

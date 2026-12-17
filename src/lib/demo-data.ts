@@ -72,7 +72,7 @@ function seedCampaigns(now: number): DemoCampaign[] {
   add("Family welcome night", [1, 3, 5], [
     english("Meet your teachers", "Join us in the library at 6 pm. Student guides will meet families at the main entrance."),
     { languageCode: "fr", languageName: "French", headline: "Rencontrez vos enseignants", body: "Rendez-vous à la bibliothèque à 18 h. Des élèves guideront les familles depuis l’entrée principale." },
-    { languageCode: "zh-Hant", languageName: "Traditional Chinese", headline: "家長見面會", body: "請於下午六時到圖書館集合。學生大使將在正門迎接各位家長。" },
+    { languageCode: "zh-Hans", languageName: "Simplified Chinese", headline: "家长见面会", body: "请各位家长于下午六点到图书馆集合。学生志愿者将在学校正门迎接大家。" },
   ]);
   add("Friday book exchange", [2, 4], 0);
   add("Open house directions", [1, 3], 1);
