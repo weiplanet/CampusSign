@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { demoWorkspace } from "../src/lib/demo-data.ts";
+
+const base = process.env.SMOKE_BASE_URL ?? "http://localhost:3000";
+const health = await fetch(`${base}/api/health`);
+assert.deepEqual(await health.json(), { ok: true, mode: "demo" });
+const signIn = await fetch(`${base}/sign-in`);
+assert.match(await signIn.text(), /Enter demo workspace/, "Start the app without Supabase before testing the demo.");
+
+const screen = "11111111-1111-4111-8111-111111111111";
+const active = `/api/player/${screen}/active`;
+let cookie = "";
+async function request(path, method = "GET", body, expected = 200) {
+  const response = await fetch(base + path, {
+    method, headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const result = await response.json();
+  assert.equal(response.status, expected, `${method} ${path}: ${result.error ?? response.status}`);
+  const change = response.headers.get("set-cookie");
+  if (change) {
+    assert.match(change, /HttpOnly/i);
+    assert.match(change, /Max-Age=3600/i);
+    cookie = change.split(";")[0];
+  }
+  return result;
+}
+
+const initial = await request(active);
+const [notice, guide] = initial.playlist.items;
+assert.deepEqual(notice.variants.map((v) => v.languageCode), ["en", "fr", "zh-Hant"]);
+assert.equal(guide.media.pages.length, 2);
+for (const page of guide.media.pages) assert.equal((await fetch(base + page.url)).status, 200);
+await request("/api/player/unknown/active", "GET", undefined, 404);
+
+const content = {
+  title: "Demo test", urgency: "normal", timezone: "America/Vancouver",
+  startsAt: notice.startsAt, endsAt: notice.endsAt, displayDurationSeconds: 10,
+  copyBlocks: [{ languageCode: "en", languageName: "English", headline: "Garden club", body: "Meet at noon." }],
+};
+const draft = { content, screenIds: [screen] };
+const { campaignId } = await request("/api/campaigns", "POST", draft);
+assert.equal((await request(active)).configVersion, initial.configVersion);
+const publish = `/api/campaigns/${campaignId}/publish`;
+await request(publish, "PATCH", { ...draft, screenIds: ["unknown"] }, 400);
+await request(publish, "PATCH", draft);
+const published = await request(active);
+assert.equal(published.playlist.items[0].campaignId, campaignId);
+content.copyBlocks[0].headline = "New headline";
+await request(publish, "PATCH", draft);
+const edited = await request(active);
+assert.notEqual(edited.configVersion, published.configVersion);
+assert.equal(edited.playlist.items[0].variants[0].headline, "New headline");
+
+const media = {
+  ...content, assetId: guide.media.id, screenIds: [screen], tenantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  displayDurationSeconds: 75,
+};
+await request("/api/media-campaigns", "POST", media);
+const playlist = (await request(active)).playlist;
+assert.equal(playlist.items[0].displayDurationSeconds, 75);
+const itemIds = playlist.items.map((item) => item.id).reverse();
+const order = `/api/playlists/${playlist.id}/order`;
+// Studio must preserve expired and future assignments even though players omit them.
+const inactive = demoWorkspace().playlist(screen).map((c) => c.id).filter((id) => !itemIds.includes(id));
+await request(order, "PATCH", { itemIds: itemIds.slice(1) }, 409);
+await request(order, "PATCH", { itemIds: [...itemIds, ...inactive] });
+assert.deepEqual((await request(active)).playlist.items.map((item) => item.id), itemIds);
+
+cookie = "";
+assert.equal((await request(active)).configVersion, initial.configVersion, "Another visitor saw the changes");
+cookie = "campussign-demo-v1=corrupt";
+assert.equal((await request(active)).configVersion, initial.configVersion);
+console.log("Demo playback, publishing, scheduling, ordering and browser isolation passed.");

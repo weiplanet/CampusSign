@@ -1,0 +1,30 @@
+// Exercise the actual production HTTP endpoints against CI's disposable database.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const { DB_URL: db } = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/campus-ci/local.json`, "utf8"));
+assert.equal(new URL(db).hostname, "127.0.0.1");
+const screen = "11111111-1111-4111-8111-111111111111";
+const base = "http://localhost:3000";
+const sql = (statement) => execFileSync("psql", [db, "-v", "ON_ERROR_STOP=1", "-Atq", "-c", statement], { encoding: "utf8" }).trim();
+const asManager = `set local request.jwt.claim.sub = '${sql("select user_id from public.tenant_memberships where role='owner' limit 1")}'; set local role authenticated;`;
+const challenge = await fetch(`${base}/api/pair`, { method: "POST", headers: { "x-campussign-pair": "1" } });
+assert.equal(challenge.status, 200);
+const { code } = await challenge.json();
+assert.match(code, /^\d{6}$/);
+const cookie = challenge.headers.get("set-cookie");
+assert.match(cookie, /HttpOnly/i);
+assert.match(cookie, /Secure/i);
+const get = (path) => fetch(base + path, { headers: { cookie: cookie.split(";")[0] } });
+assert.equal((await get(`/api/player/${screen}/active`)).status, 401);
+assert.equal(sql(`${asManager} select public.manage_screen_device('${screen}', '${code}');`), "ok");
+assert.equal((await (await get("/api/pair")).json()).screenId, screen);
+const active = await get(`/api/player/${screen}/active`);
+assert.equal(active.status, 200);
+assert.equal((await active.json()).screen.id, screen);
+assert.equal((await get("/api/player/22222222-2222-4222-8222-222222222222/active")).status, 401);
+assert.equal(sql(`${asManager} select public.manage_screen_device('${screen}', null, (select id from public.screen_devices where screen_id = '${screen}'));`), "ok");
+assert.equal((await get(`/api/player/${screen}/active`)).status, 401);
+assert.equal((await get("/api/pair")).status, 410);
+console.log("Pairing, screen-scoped playback and revocation passed.");

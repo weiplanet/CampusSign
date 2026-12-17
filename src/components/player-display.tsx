@@ -1,0 +1,131 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { buildPlaybackSlides, playbackSignature, type ActivePlayerPayload, type PlaybackSlide } from "@/lib/playback";
+
+type PlayerDisplayProps = {
+  initialPayload: ActivePlayerPayload;
+  screenId: string;
+  mode?: "live" | "preview";
+  backHref?: string;
+};
+type PlayerSlideProps = { outgoing?: boolean; slide: PlaybackSlide | undefined };
+const PLAYER_TRANSITION_MS = 200;
+
+function imageUrlForSlide(slide: PlaybackSlide | undefined): string | null {
+  if (slide?.kind !== "media" || slide.campaign.media?.kind === "video") return null;
+  return slide.page?.url ?? slide.campaign.media?.url ?? null;
+}
+
+function PlayerSlide({ outgoing = false, slide }: PlayerSlideProps) {
+  const campaign = slide?.campaign;
+  const className = `player-slide ${outgoing ? "player-slide--outgoing" : "player-slide--current"}`;
+
+  if (slide?.kind === "media" && campaign && (slide.page?.url || campaign.media?.url)) {
+    return (
+      <section className={`${className} player-media`} aria-hidden={outgoing || undefined} aria-label={outgoing ? undefined : campaign.title}>
+        {campaign.media?.kind === "video" && campaign.media.url
+          ? <video src={campaign.media.url} autoPlay muted playsInline loop />
+          : <Image src={slide.page?.url ?? campaign.media?.url ?? ""} alt={outgoing ? "" : slide.page ? `${campaign.media?.title}, page ${slide.page.pageNumber}` : campaign.media?.title ?? campaign.title} fill sizes="100vw" unoptimized priority={!outgoing} />}
+      </section>
+    );
+  }
+
+  if (slide?.kind === "media" && campaign?.media) {
+    return <section className={`${className} player-empty`} aria-hidden={outgoing || undefined}><p className="eyebrow eyebrow--light">Media unavailable</p><h1>This campaign cannot load its file.</h1><p>The display will retry automatically.</p></section>;
+  }
+
+  if (slide?.kind === "text" && campaign) {
+    return (
+      <section className={`${className} player-campaign`} aria-hidden={outgoing || undefined} aria-live={outgoing ? undefined : "polite"}>
+        <p className="player-priority">{campaign.urgency === "emergency" ? "Urgent campus notice" : "Campus notice"}</p>
+        <h1>{slide.variant.headline}</h1>
+        <p>{slide.variant.body}</p>
+        <span className="player-language">{slide.variant.languageName}</span>
+      </section>
+    );
+  }
+
+  return (
+    <section className={`${className} player-empty`} aria-hidden={outgoing || undefined}>
+      <div className="player-emblem" aria-hidden="true"><span>C</span><i /><i /></div>
+      <p className="eyebrow eyebrow--light">Display ready</p>
+      <h1>Waiting for the next<br />campus announcement.</h1>
+      <p>This screen is connected and ready to receive an approved campaign.</p>
+    </section>
+  );
+}
+
+export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHref }: PlayerDisplayProps) {
+  const [payload, setPayload] = useState(initialPayload);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [outgoingSlide, setOutgoingSlide] = useState<PlaybackSlide | null>(null);
+  const [connectionState, setConnectionState] = useState<"live" | "retrying">("live");
+  const slides = useMemo(() => buildPlaybackSlides(payload.playlist), [payload.playlist]);
+  const slide = slides[slideIndex % Math.max(slides.length, 1)];
+  const nextSlide = slides.length > 1 ? slides[(slideIndex + 1) % slides.length] : undefined;
+  const nextImageUrl = imageUrlForSlide(nextSlide);
+  const slideId = slide?.id;
+  const slideDurationSeconds = slide?.durationSeconds;
+  const campaign = slide?.campaign;
+
+  useEffect(() => {
+    if (mode === "preview") return;
+    let active = true;
+    async function refresh() {
+      try {
+        const response = await fetch(`/api/player/${screenId}/active`, { cache: "no-store" });
+        if (active && (response.status === 401 || response.status === 403)) {
+          window.location.replace("/pair");
+          return;
+        }
+        if (!response.ok) throw new Error("Player refresh failed");
+        const nextPayload = (await response.json()) as ActivePlayerPayload;
+        if (!active) return;
+        setPayload((current) => playbackSignature(current) === playbackSignature(nextPayload) ? current : nextPayload);
+        setConnectionState("live");
+      } catch {
+        if (active) setConnectionState("retrying");
+      }
+    }
+    const timer = window.setInterval(() => { void refresh(); }, 5_000);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [mode, screenId]);
+
+  useEffect(() => {
+    if (!slideId || !slideDurationSeconds || slides.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setOutgoingSlide(slide);
+      setSlideIndex((current) => (current + 1) % slides.length);
+    }, slideDurationSeconds * 1_000);
+    return () => window.clearTimeout(timer);
+  }, [slide, slideDurationSeconds, slideId, slides.length]);
+
+  useEffect(() => {
+    if (!outgoingSlide) return;
+    const timer = window.setTimeout(() => setOutgoingSlide(null), PLAYER_TRANSITION_MS);
+    return () => window.clearTimeout(timer);
+  }, [outgoingSlide]);
+
+  useEffect(() => {
+    if (!nextImageUrl) return;
+    const image = new window.Image();
+    image.decoding = "async";
+    image.src = nextImageUrl;
+  }, [nextImageUrl]);
+
+  return (
+    <main className={`player-shell ${campaign ? `player-shell--${campaign.urgency}` : ""}${mode === "preview" ? " player-shell--preview" : ""}`}>
+      <div className="player-topline"><span className={connectionState === "retrying" ? "is-retrying" : ""}><i /> {mode === "preview" ? "Campaign preview" : connectionState === "retrying" ? "Reconnecting" : payload.screenPreview ? "Screen preview" : "CampusSign display"}</span><span>{payload.screen.campus} · {payload.screen.name}</span></div>
+      <div className="player-stage">
+        {outgoingSlide ? <PlayerSlide key={outgoingSlide.id} outgoing slide={outgoingSlide} /> : null}
+        <PlayerSlide key={slide?.id ?? "empty"} slide={slide} />
+      </div>
+      <div className="player-footer"><span>{payload.screen.location}</span><time suppressHydrationWarning>{new Intl.DateTimeFormat("en-CA", { timeStyle: "short" }).format(new Date())}</time><span aria-live="polite">{mode === "preview" ? backHref ? <Link href={backHref}>Return to campaign</Link> : "Campaign preview" : connectionState === "retrying" ? "Keeping last approved message" : slide ? "Published playlist" : "Standing by"}</span></div>
+    </main>
+  );
+}

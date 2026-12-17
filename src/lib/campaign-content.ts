@@ -1,0 +1,96 @@
+export const supportedLanguages = {
+  en: "English",
+  fr: "French",
+  es: "Spanish",
+  "zh-Hans": "Simplified Chinese",
+  "zh-Hant": "Traditional Chinese",
+  pa: "Punjabi",
+  tl: "Tagalog",
+  ar: "Arabic",
+  ko: "Korean",
+  ja: "Japanese",
+  vi: "Vietnamese",
+} as const;
+
+export type SupportedLanguageCode = keyof typeof supportedLanguages;
+
+export type CampaignCopyBlock = {
+  languageCode: SupportedLanguageCode;
+  languageName: string;
+  headline: string;
+  body: string;
+};
+
+export type CampaignContent = {
+  title: string;
+  urgency: "normal" | "important" | "emergency";
+  timezone: string;
+  displayDurationSeconds: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  copyBlocks: CampaignCopyBlock[];
+};
+
+export const defaultDisplayDurationSeconds = 12;
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isBoundedString(value: unknown, min: number, max: number): value is string {
+  return typeof value === "string" && value.length >= min && value.length <= max;
+}
+
+function isIsoDateOrNull(value: unknown): value is string | null {
+  return value === null || (typeof value === "string" && !Number.isNaN(Date.parse(value)));
+}
+
+export function createCampaignCopyBlock(languageCode: SupportedLanguageCode): CampaignCopyBlock {
+  return { languageCode, languageName: supportedLanguages[languageCode], headline: "", body: "" };
+}
+
+export function createDraftCampaignContent(input: { timezone: string; languageCode: SupportedLanguageCode }): CampaignContent {
+  return {
+    title: "",
+    urgency: "normal",
+    timezone: input.timezone,
+    displayDurationSeconds: defaultDisplayDurationSeconds,
+    startsAt: null,
+    endsAt: null,
+    copyBlocks: [createCampaignCopyBlock(input.languageCode)],
+  };
+}
+
+export function parseCampaignFields(value: unknown, maxSeconds = 60): Omit<CampaignContent, "copyBlocks"> {
+  if (!isObject(value)) throw new Error("The campaign content is invalid.");
+  if (!isBoundedString(value.title, 1, 100)) throw new Error("Campaign title is invalid.");
+  if (!(["normal", "important", "emergency"] as unknown[]).includes(value.urgency)) throw new Error("Campaign urgency is invalid.");
+  if (!isBoundedString(value.timezone, 1, 80)) throw new Error("Campaign timezone is invalid.");
+  if (!Number.isInteger(value.displayDurationSeconds) || Number(value.displayDurationSeconds) < 5 || Number(value.displayDurationSeconds) > maxSeconds) throw new Error("Display duration is invalid.");
+  if (!isIsoDateOrNull(value.startsAt) || !isIsoDateOrNull(value.endsAt)) throw new Error("Campaign schedule is invalid.");
+  if (value.startsAt && value.endsAt && Date.parse(value.endsAt) <= Date.parse(value.startsAt)) throw new Error("Campaign end time must follow its start time.");
+  return {
+    title: value.title,
+    urgency: value.urgency as CampaignContent["urgency"],
+    timezone: value.timezone,
+    displayDurationSeconds: Number(value.displayDurationSeconds),
+    startsAt: value.startsAt,
+    endsAt: value.endsAt,
+  };
+}
+
+export function parseCampaignContent(value: unknown): CampaignContent {
+  const fields = parseCampaignFields(value);
+  if (!isObject(value) || !Array.isArray(value.copyBlocks) || value.copyBlocks.length < 1) throw new Error("A campaign needs at least one copy block.");
+
+  const copyBlocks = value.copyBlocks.map((block) => {
+    if (!isObject(block)) throw new Error("A campaign copy block is invalid.");
+    const code = block.languageCode;
+    if (typeof code !== "string" || !(code in supportedLanguages)) throw new Error("A campaign language is unsupported.");
+    if (!isBoundedString(block.languageName, 2, 60) || !isBoundedString(block.headline, 1, 100) || !isBoundedString(block.body, 1, 300)) throw new Error("Campaign copy exceeds display limits.");
+    return { languageCode: code as SupportedLanguageCode, languageName: block.languageName, headline: block.headline, body: block.body };
+  });
+  if (new Set(copyBlocks.map((block) => block.languageCode)).size !== copyBlocks.length) throw new Error("Campaign languages must be unique.");
+
+  return { ...fields, copyBlocks };
+}

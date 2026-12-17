@@ -1,0 +1,122 @@
+import type { CampaignContent, CampaignCopyBlock } from "./campaign-content";
+import type { MediaAsset } from "./media-data";
+import type { CampaignSummary } from "./studio-data";
+
+export type Screen = {
+  id: string;
+  name: string;
+  campus: string;
+  location: string;
+  tags: string[];
+  orientation: "landscape" | "portrait";
+  /** Derived from the heartbeat: reporting, gone quiet, or never set up. */
+  status: "online" | "offline" | "unpaired";
+  lastSeenAt: string | null;
+  /** Null means the screen follows the workspace timezone. */
+  timezone: string | null;
+};
+
+export type DemoCampaign = {
+  id: string;
+  status: "draft" | "published";
+  content: CampaignContent;
+  screenIds: string[];
+  assetId?: string;
+  createdAt: string;
+};
+
+export type DemoChanges = { edits: DemoCampaign[]; orders: Record<string, string[]> };
+
+const displays = [
+  ["Main entrance", "Cedar Heights", "Welcome desk", "Entrance"],
+  ["Student lounge", "Cedar Heights", "Second floor", "Students"],
+  ["Reception", "Maple Grove", "North building", "Entrance"],
+  ["Learning commons", "Maple Grove", "Library", "Students"],
+  ["Arts hall", "Harbour Point", "Studio wing", "Arts"],
+  ["Gym lobby", "Harbour Point", "Athletics centre", "Sports"],
+];
+
+export const demoScreenIds = displays.map((_, index) => {
+  const n = String(index + 1);
+  return `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`;
+});
+
+const files = [
+  ["Book exchange", "books.png", 33300, "image", "image/png"],
+  ["Open house guide", "guide.pdf", 114586, "document", "application/pdf"],
+  ["Art club", "art.mp4", 300146, "video", "video/mp4"],
+  ["Trail day", "trail.png", 26020, "image", "image/png"],
+] as const;
+export const demoAssetIds = files.map((_, i) => `ab000000-0000-4000-8000-00000000000${i}`);
+
+function seedCampaigns(now: number): DemoCampaign[] {
+  const hour = 3600000;
+  const anchor = Math.floor(now / hour) * hour;
+  const at = (hours: number) => new Date(anchor + hours * hour).toISOString();
+  const campaigns: DemoCampaign[] = [];
+  function add(title: string, targets: number[], copy: CampaignCopyBlock[] | number, start = -6, end = 24, draft = false) {
+    const index = campaigns.length;
+    campaigns.push({
+      id: `cd000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      createdAt: at(-72 - index),
+      status: draft ? "draft" : "published",
+      screenIds: targets.map((n) => demoScreenIds[n - 1]),
+      assetId: typeof copy === "number" ? demoAssetIds[copy] : undefined,
+      content: {
+        title, urgency: "normal", timezone: "America/Vancouver", displayDurationSeconds: 6,
+        startsAt: at(start), endsAt: at(end), copyBlocks: typeof copy === "number" ? [] : copy,
+      },
+    });
+  }
+  const english = (headline: string, body: string): CampaignCopyBlock => ({ languageCode: "en", languageName: "English", headline, body });
+  add("Family welcome night", [1, 3, 5], [
+    english("Meet your teachers", "Join us in the library at 6 pm. Student guides will meet families at the main entrance."),
+    { languageCode: "fr", languageName: "French", headline: "Rencontrez vos enseignants", body: "Rendez-vous à la bibliothèque à 18 h. Des élèves guideront les familles depuis l’entrée principale." },
+    { languageCode: "zh-Hant", languageName: "Traditional Chinese", headline: "家長見面會", body: "請於下午六時到圖書館集合。學生大使將在正門迎接各位家長。" },
+  ]);
+  add("Friday book exchange", [2, 4], 0);
+  add("Open house directions", [1, 3], 1);
+  add("After-school art club", [2, 5], 2);
+  add("Garden volunteers", [1, 2], [english("Help plant the school garden", "Meet by the greenhouse after lunch. Gloves and tools provided.")], -1, 12, true);
+  add("Science fair registration", [3, 4], [english("Bring your experiments", "Register your team in room 12 before Friday.")], 3, 48);
+  add("Library hours", [4], [english("Study space open until 5", "Reserve a quiet room at the library desk.")]);
+  add("School photo day", [1, 3], [english("Class photos today", "Please meet your teacher in the gym.")], -48, -24);
+  add("Basketball practice", [6], [english("Team practice", "Bring indoor shoes and a water bottle.")], 5, 10);
+  add("Student council", [5], [english("Have your say", "Bring your ideas to the council meeting in room 14.")], 4, 24, true);
+  return campaigns;
+}
+
+export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {} }, now = Date.now()) {
+  const screens = displays.map(([name, campus, location, tag], i): Screen => ({
+    id: demoScreenIds[i], name, campus, location, tags: [tag], timezone: null,
+    orientation: i === 2 ? "portrait" : "landscape",
+    status: i === 5 ? "unpaired" : i === 3 ? "offline" : "online",
+    lastSeenAt: i === 5 ? null : new Date(now - (i === 3 ? 42 * 60000 : 15000)).toISOString(),
+  }));
+  const edited = new Set(changes.edits.map((c) => c.id));
+  const campaigns = [...changes.edits, ...seedCampaigns(now).filter((c) => !edited.has(c.id))];
+  const summaries = campaigns.map(({ id, status, content, screenIds, assetId, createdAt }): CampaignSummary => ({
+    id, status, createdAt, title: content.title, urgency: content.urgency, startsAt: content.startsAt, endsAt: content.endsAt,
+    targetCount: screenIds.length, targetScreenIds: screenIds, firstScreenId: screenIds[0] ?? null,
+    languageCount: content.copyBlocks.length, isMedia: Boolean(assetId),
+  }));
+  const assets = files.map(([title, file, sizeBytes, kind, mimeType], i): MediaAsset => {
+    const pagePaths = kind === "document" ? ["/demo/guide-1.png", "/demo/guide-2.png"] : [];
+    const storagePath = `/demo/${file}`;
+    return {
+      id: demoAssetIds[i], title, kind, mimeType, sizeBytes, storagePath, pagePaths,
+      createdAt: new Date(now - 7 * 86400000).toISOString(),
+      previewUrl: pagePaths[0] ?? storagePath, pageCount: pagePaths.length,
+      storageBytes: sizeBytes + (pagePaths.length ? 67953 : 0),
+      campaignCount: campaigns.filter((c) => c.assetId === demoAssetIds[i]).length,
+    };
+  });
+  function playlist(screenId: string) {
+    const ordered = changes.orders[screenId] ?? [];
+    const rank = (id: string) => ordered.includes(id) ? ordered.indexOf(id) : ordered.length;
+    return campaigns.filter((c) => c.status === "published" && c.screenIds.includes(screenId))
+      .sort((a, b) => rank(a.id) - rank(b.id));
+  }
+  return { screens, campaigns, summaries, assets, playlist, changes };
+}
+
