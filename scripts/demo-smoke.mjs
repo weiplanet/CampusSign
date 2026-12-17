@@ -27,7 +27,7 @@ async function request(path, method = "GET", body, expected = 200) {
 
 const initial = await request(active);
 const [notice, guide] = initial.playlist.items;
-assert.deepEqual(notice.variants.map((v) => v.languageCode), ["en", "fr", "zh-Hant"]);
+assert.deepEqual(notice.variants.map((v) => v.languageCode), ["en", "fr", "zh-Hans"]);
 assert.equal(guide.media.pages.length, 2);
 for (const page of guide.media.pages) assert.equal((await fetch(base + page.url)).status, 200);
 await request("/api/player/unknown/active", "GET", undefined, 404);

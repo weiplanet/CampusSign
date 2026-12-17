@@ -43,7 +43,7 @@ insert into demo_campaign_seed (
   approved_at, published_at, display_duration_seconds, blocks, targets
 )
 values
-  -- Live emergency notice, English and Traditional Chinese.
+  -- Live emergency notice, English and Simplified Chinese.
   (
     'c0000000-0000-4000-8000-000000000001',
     'Broadway building closed — water main break',
@@ -60,10 +60,10 @@ values
         'body', 'A water main break has closed the Broadway building. All Vancouver classes move online from 1 PM. Check your student email for the class link.'
       ),
       jsonb_build_object(
-        'languageCode', 'zh-Hant',
-        'languageName', 'Traditional Chinese',
-        'headline', '百老匯大樓今日關閉',
-        'body', '因水管爆裂，百老匯大樓今日關閉。溫哥華校區所有課程自下午一時起改為線上進行，請查看學生電子郵件取得上課連結。'
+        'languageCode', 'zh-Hans',
+        'languageName', 'Simplified Chinese',
+        'headline', '百老汇大楼今日关闭',
+        'body', '因水管爆裂，百老汇大楼今日关闭。温哥华校区所有课程从下午一点起改为线上授课。请登录学生邮箱查看上课链接。'
       )
     ),
     array['11111111-1111-4111-8111-111111111111'::uuid, '22222222-2222-4222-8222-222222222222'::uuid]
