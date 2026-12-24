@@ -19,6 +19,13 @@ See [beta release notes](docs/releases/v0.1.0.md) for installation, upgrade and 
 ### Changed
 
 - Sign-in and display labels for smaller screens and more readable stored values.
+- Studio warns before publishing or scheduling anything whose end time has passed.
+
+### Fixed
+
+- Long notices shrink to fit the display instead of running off the top and bottom. The Studio preview does the same.
+- The display clock shows the display's local time and keeps running when the slide does not change.
+- Arabic copy reads right to left, and each slide carries its language so Chinese and Japanese use the right character shapes.
 
 ### Security
 

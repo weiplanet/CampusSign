@@ -339,8 +339,8 @@ input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0
 .slide-stage-copy { display: grid; justify-items: center; padding: 6cqw 7cqw; }
 .slide-stage-eyebrow { margin: 0 0 2.4cqw; color: #c9ff48; font-family: var(--utility); font-size: max(8px, 1.1cqw); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .slide-stage--emergency .slide-stage-eyebrow { color: #ffd1a5; }
-.slide-stage-copy h3 { margin: 0; color: white; font-family: var(--display); font-size: 8cqw; font-weight: 700; letter-spacing: -.03em; line-height: .92; text-wrap: balance; }
-.slide-stage-body { margin: 3cqw 0 0; color: #c5cdd4; font-size: max(7px, 2cqw); line-height: 1.35; }
+.slide-stage-copy h3 { margin: 0; color: white; font-family: var(--display); font-size: calc(var(--fit, 1) * 8cqw); font-weight: 700; letter-spacing: -.03em; line-height: .92; overflow-wrap: anywhere; text-wrap: balance; }
+.slide-stage-body { margin: 3cqw 0 0; color: #c5cdd4; font-size: calc(min(1, var(--fit, 1) * 1.6) * max(7px, 2cqw)); line-height: 1.35; overflow-wrap: anywhere; }
 .slide-stage-language { margin-top: 3.4cqw; border: 1px solid rgba(255,255,255,.25); border-radius: 99px; padding: 0.7cqw 1.4cqw; color: #c5cdd4; font-family: var(--utility); font-size: max(7px, 1cqw); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .slide-stage-empty { max-width: 24ch; margin: 0; padding: 20px; color: #8a9199; font-size: 13px; line-height: 1.5; }
 .slide-preview-note { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -545,12 +545,14 @@ input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0
 .player-empty > p:last-child { max-width: 580px; margin: 0; color: #9ba6ae; font-size: clamp(15px, 1.4vw, 20px); line-height: 1.5; }
 .player-footer a { color: #c5cdd4; }
 .player-shell--important { background: #16222f; }.player-shell--emergency { background: #3a1618; }
+/* --fit comes from useFitText. The headline gives way first; body copy only follows once it has to. */
 .player-campaign { position: relative; display: grid; max-width: 1120px; place-self: center; align-content: center; justify-items: center; padding: clamp(28px, 5vh, 70px) 70px clamp(32px, 6vh, 80px); text-align: center; }
-.player-campaign::before { position: absolute; width: min(90vw, 1080px); height: min(54vw, 640px); border: 1px solid rgba(255,255,255,.13); border-radius: 16px; content: ""; box-shadow: 0 0 0 25px rgba(255,255,255,.025); }
+.player-campaign::before { position: absolute; width: min(90vw, 1080px); height: max(min(54vw, 640px), 100% - 50px); border: 1px solid rgba(255,255,255,.13); border-radius: 16px; content: ""; box-shadow: 0 0 0 25px rgba(255,255,255,.025); }
 .player-campaign > * { position: relative; }.player-priority { margin: 0 0 22px; color: #c9ff48; font-family: var(--utility); font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .player-shell--emergency .player-priority { color: #ffd1a5; }
-.player-campaign h1 { max-width: 1000px; margin: 0; font-family: var(--display); font-size: clamp(54px, 8vw, 126px); font-weight: 700; letter-spacing: -.03em; line-height: .9; text-wrap: balance; }
-.player-campaign > p:not(.player-priority) { max-width: 760px; margin: 30px 0 0; color: #c5cdd4; font-size: clamp(18px, 2vw, 30px); line-height: 1.35; }
+.player-campaign h1 { max-width: 1000px; margin: 0; font-family: var(--display); font-size: calc(var(--fit, 1) * clamp(54px, 8vw, 126px)); font-weight: 700; letter-spacing: -.03em; line-height: .9; overflow-wrap: anywhere; text-wrap: balance; }
+.player-campaign > p:not(.player-priority) { max-width: 760px; margin: 30px 0 0; color: #c5cdd4; font-size: calc(min(1, var(--fit, 1) * 1.6) * clamp(18px, 2vw, 30px)); line-height: 1.35; overflow-wrap: anywhere; }
+.player-campaign h1[dir="rtl"], .slide-stage-copy h3[dir="rtl"] { letter-spacing: 0; }
 .player-language { margin-top: 32px; border: 1px solid rgba(255,255,255,.25); border-radius: 99px; padding: 7px 12px; color: #c5cdd4; font-family: var(--utility); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .player-media { position: relative; z-index: 1; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: #0a0b0c; }
 .player-media img, .player-media video { width: 100%; height: 100%; object-fit: contain; }

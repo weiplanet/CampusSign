@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useFitText } from "@/components/use-fit-text";
+import { languageDirection } from "@/lib/campaign-content";
 import { buildPlaybackSlides, playbackSignature, type ActivePlayerPayload, type PlaybackSlide } from "@/lib/playback";
 
 type PlayerDisplayProps = {
@@ -17,6 +19,34 @@ const PLAYER_TRANSITION_MS = 200;
 function imageUrlForSlide(slide: PlaybackSlide | undefined): string | null {
   if (slide?.kind !== "media" || slide.campaign.media?.kind === "video") return null;
   return slide.page?.url ?? slide.campaign.media?.url ?? null;
+}
+
+const clockFormat = new Intl.DateTimeFormat("en-CA", { timeStyle: "short" });
+const readClock = () => clockFormat.format(new Date());
+function subscribeToClock(onTick: () => void) {
+  const timer = window.setInterval(onTick, 1_000);
+  return () => window.clearInterval(timer);
+}
+
+// The display's own local time. The server's clock may be in another timezone,
+// so nothing is shown until the browser takes over.
+function PlayerClock() {
+  return <time>{useSyncExternalStore(subscribeToClock, readClock, () => "")}</time>;
+}
+
+function PlayerTextSlide({ className, outgoing, slide }: { className: string; outgoing: boolean; slide: Extract<PlaybackSlide, { kind: "text" }> }) {
+  const { campaign, variant } = slide;
+  const copyRef = useFitText<HTMLElement>(`${variant.headline}\n${variant.body}`);
+  const language = { lang: variant.languageCode, dir: languageDirection(variant.languageCode) };
+
+  return (
+    <section ref={copyRef} className={`${className} player-campaign`} aria-hidden={outgoing || undefined} aria-live={outgoing ? undefined : "polite"}>
+      <p className="player-priority">{campaign.urgency === "emergency" ? "Urgent campus notice" : "Campus notice"}</p>
+      <h1 {...language}>{variant.headline}</h1>
+      <p {...language}>{variant.body}</p>
+      <span className="player-language">{variant.languageName}</span>
+    </section>
+  );
 }
 
 function PlayerSlide({ outgoing = false, slide }: PlayerSlideProps) {
@@ -37,16 +67,7 @@ function PlayerSlide({ outgoing = false, slide }: PlayerSlideProps) {
     return <section className={`${className} player-empty`} aria-hidden={outgoing || undefined}><p className="eyebrow eyebrow--light">Media unavailable</p><h1>This campaign cannot load its file.</h1><p>The display will retry automatically.</p></section>;
   }
 
-  if (slide?.kind === "text" && campaign) {
-    return (
-      <section className={`${className} player-campaign`} aria-hidden={outgoing || undefined} aria-live={outgoing ? undefined : "polite"}>
-        <p className="player-priority">{campaign.urgency === "emergency" ? "Urgent campus notice" : "Campus notice"}</p>
-        <h1>{slide.variant.headline}</h1>
-        <p>{slide.variant.body}</p>
-        <span className="player-language">{slide.variant.languageName}</span>
-      </section>
-    );
-  }
+  if (slide?.kind === "text") return <PlayerTextSlide className={className} outgoing={outgoing} slide={slide} />;
 
   return (
     <section className={`${className} player-empty`} aria-hidden={outgoing || undefined}>
@@ -125,7 +146,7 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
         {outgoingSlide ? <PlayerSlide key={outgoingSlide.id} outgoing slide={outgoingSlide} /> : null}
         <PlayerSlide key={slide?.id ?? "empty"} slide={slide} />
       </div>
-      <div className="player-footer"><span>{payload.screen.location}</span><time suppressHydrationWarning>{new Intl.DateTimeFormat("en-CA", { timeStyle: "short" }).format(new Date())}</time><span aria-live="polite">{mode === "preview" ? backHref ? <Link href={backHref}>Return to campaign</Link> : "Campaign preview" : connectionState === "retrying" ? "Keeping last approved message" : slide ? "Published playlist" : "Standing by"}</span></div>
+      <div className="player-footer"><span>{payload.screen.location}</span><PlayerClock /><span aria-live="polite">{mode === "preview" ? backHref ? <Link href={backHref}>Return to campaign</Link> : "Campaign preview" : connectionState === "retrying" ? "Keeping last approved message" : slide ? "Published playlist" : "Standing by"}</span></div>
     </main>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { createCampaignCopyBlock, supportedLanguages, type CampaignContent, type SupportedLanguageCode } from "@/lib/campaign-content";
+import { createCampaignCopyBlock, languageDirection, supportedLanguages, type CampaignContent, type SupportedLanguageCode } from "@/lib/campaign-content";
 
 type CampaignCopyBlocksProps = {
   copyBlocks: CampaignContent["copyBlocks"];
@@ -33,8 +33,8 @@ export function CampaignCopyBlocks({ copyBlocks, disabled = false, onChange }: C
               <button className="text-button" type="button" disabled={disabled} onClick={() => onChange(copyBlocks.filter((_, blockIndex) => blockIndex !== index))}>Remove</button>
             </div>
           )}
-          <label>Headline<input maxLength={100} value={block.headline} onChange={(event) => updateBlock(index, "headline", event.target.value)} /></label>
-          <label>Screen copy<textarea maxLength={300} rows={3} value={block.body} onChange={(event) => updateBlock(index, "body", event.target.value)} /></label>
+          <label>Headline<input lang={block.languageCode} dir={languageDirection(block.languageCode)} maxLength={100} value={block.headline} onChange={(event) => updateBlock(index, "headline", event.target.value)} /></label>
+          <label>Screen copy<textarea lang={block.languageCode} dir={languageDirection(block.languageCode)} maxLength={300} rows={3} value={block.body} onChange={(event) => updateBlock(index, "body", event.target.value)} /></label>
           <div className="character-count"><span>{block.headline.length}/100 headline</span><span>{block.body.length}/300 body</span></div>
         </fieldset>
       ))}

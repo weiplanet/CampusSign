@@ -36,6 +36,11 @@ function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
+/** A notice whose end time has passed can be published, but no screen will show it. */
+export function hasEnded(endsAt: string | null, now: Date = new Date()) {
+  return endsAt !== null && Date.parse(endsAt) <= now.getTime();
+}
+
 export function toZonedDateTimeLocal(value: string | null, timeZone: string) {
   if (!value) return "";
   const parts = getZonedParts(new Date(value), timeZone);

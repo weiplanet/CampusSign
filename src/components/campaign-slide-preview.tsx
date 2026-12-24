@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CampaignContent } from "@/lib/campaign-content";
+import { useFitText } from "@/components/use-fit-text";
+import { languageDirection, type CampaignContent } from "@/lib/campaign-content";
 import type { Screen } from "@/lib/demo-data";
 
 type CampaignSlidePreviewProps = {
@@ -23,6 +24,8 @@ export function CampaignSlidePreview({ content, targetScreens }: CampaignSlidePr
   const block = content.copyBlocks.find((candidate) => candidate.languageCode === languageCode) ?? content.copyBlocks[0];
   const headline = block?.headline.trim();
   const body = block?.body.trim();
+  const copyRef = useFitText<HTMLDivElement>(`${headline ?? ""}\n${body ?? ""}`);
+  const language = block ? { lang: block.languageCode, dir: languageDirection(block.languageCode) } : {};
 
   return (
     <section className="slide-preview" aria-labelledby="slide-preview-title">
@@ -52,10 +55,10 @@ export function CampaignSlidePreview({ content, targetScreens }: CampaignSlidePr
 
       <div className={`slide-stage slide-stage--${shape} slide-stage--${content.urgency}`}>
         {headline || body ? (
-          <div className="slide-stage-copy">
+          <div className="slide-stage-copy" ref={copyRef}>
             <p className="slide-stage-eyebrow">{content.urgency === "emergency" ? "Urgent campus notice" : "Campus notice"}</p>
-            {headline ? <h3>{headline}</h3> : null}
-            {body ? <p className="slide-stage-body">{body}</p> : null}
+            {headline ? <h3 {...language}>{headline}</h3> : null}
+            {body ? <p className="slide-stage-body" {...language}>{body}</p> : null}
             {block ? <span className="slide-stage-language">{block.languageName}</span> : null}
           </div>
         ) : (
