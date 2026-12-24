@@ -66,6 +66,13 @@ export function createDraftCampaignContent(input: { timezone: string; languageCo
   };
 }
 
+/** A copy to edit and publish separately. It needs its own dates. */
+export function duplicateCampaignContent(content: CampaignContent): CampaignContent {
+  const title = content.title.startsWith("Copy of ") ? content.title : `Copy of ${content.title}`;
+  // Trim to the title limit without leaving half of an emoji behind.
+  return { ...content, title: title.slice(0, 100).replace(/[\uD800-\uDBFF]$/, ""), startsAt: null, endsAt: null };
+}
+
 export function parseCampaignFields(value: unknown, maxSeconds = 60): Omit<CampaignContent, "copyBlocks"> {
   if (!isObject(value)) throw new Error("The campaign content is invalid.");
   if (!isBoundedString(value.title, 1, 100)) throw new Error("Campaign title is invalid.");

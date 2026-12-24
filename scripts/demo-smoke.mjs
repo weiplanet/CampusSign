@@ -66,8 +66,25 @@ await request(order, "PATCH", { itemIds: itemIds.slice(1) }, 409);
 await request(order, "PATCH", { itemIds: [...itemIds, ...inactive] });
 assert.deepEqual((await request(active)).playlist.items.map((item) => item.id), itemIds);
 
+const campaign = `/api/campaigns/${campaignId}`;
+const playing = async () => (await request(active)).playlist.items.map((item) => item.campaignId);
+const copy = await request(`${campaign}/duplicate`, "POST");
+assert.notEqual(copy.campaignId, campaignId);
+assert.ok(!(await playing()).includes(copy.campaignId), "A duplicate must start as a draft");
+await request(`${campaign}/take-down`, "POST");
+assert.ok(!(await playing()).includes(campaignId), "A campaign that was taken down kept playing");
+await request(`${campaign}/take-down`, "POST", undefined, 409);
+await request(publish, "PATCH", draft);
+assert.ok((await playing()).includes(campaignId));
+// One campaign made here, then one sample campaign and one media campaign.
+for (const id of [campaignId, notice.campaignId, guide.campaignId]) {
+  await request(`/api/campaigns/${id}`, "DELETE");
+  assert.ok(!(await playing()).includes(id), "A deleted campaign kept playing");
+  await request(`/api/campaigns/${id}`, "DELETE", undefined, 404);
+}
+
 cookie = "";
 assert.equal((await request(active)).configVersion, initial.configVersion, "Another visitor saw the changes");
 cookie = "campussign-demo-v1=corrupt";
 assert.equal((await request(active)).configVersion, initial.configVersion);
-console.log("Demo playback, publishing, scheduling, ordering and browser isolation passed.");
+console.log("Demo playback, publishing, scheduling, ordering, take down, deletion and browser isolation passed.");

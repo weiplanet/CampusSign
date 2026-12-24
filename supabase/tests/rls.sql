@@ -122,6 +122,14 @@ begin
     raise exception 'Editor updated a published campaign';
   end if;
 
+  update public.campaigns
+  set status = 'draft'
+  where id = '55555555-5555-4555-8555-555555555555';
+  if found then raise exception 'Editor took down a published campaign'; end if;
+
+  delete from public.campaigns where id = '55555555-5555-4555-8555-555555555555';
+  if found then raise exception 'Editor deleted a campaign'; end if;
+
   begin
     insert into public.campaigns (
       tenant_id, title, urgency, timezone, display_duration_seconds,
@@ -221,6 +229,43 @@ begin
       and language_code = 'fr'
   ) then
     raise exception 'Editor could not add a second language to a draft campaign';
+  end if;
+end;
+$$;
+
+reset role;
+
+update public.tenant_memberships membership
+set role = 'admin'
+from test_actor actor
+where membership.tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  and membership.user_id = actor.user_id;
+insert into public.campaign_targets (campaign_id, screen_id)
+values ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111');
+set local role authenticated;
+
+do $$
+declare
+  campaign constant uuid := '55555555-5555-4555-8555-555555555555';
+  screen constant uuid := '11111111-1111-4111-8111-111111111111';
+begin
+  if not public.preview_screen_playback(screen)::text like '%' || campaign::text || '%' then
+    raise exception 'Published fixture is not playing';
+  end if;
+
+  update public.campaigns
+  set status = 'draft', approved_by = null, approved_at = null, published_at = null, updated_at = now()
+  where id = campaign and status = 'published';
+  if not found then raise exception 'Admin could not take down a campaign'; end if;
+  if public.preview_screen_playback(screen)::text like '%' || campaign::text || '%' then
+    raise exception 'Campaign kept playing after it was taken down';
+  end if;
+
+  delete from public.campaigns where id = campaign;
+  if not found then raise exception 'Admin could not delete a campaign'; end if;
+  if exists (select 1 from public.playlist_items where campaign_id = campaign)
+    or exists (select 1 from public.campaign_variants where campaign_id = campaign) then
+    raise exception 'Deleting a campaign left its playlist entry or copy behind';
   end if;
 end;
 $$;

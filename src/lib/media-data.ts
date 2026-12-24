@@ -21,6 +21,7 @@ export type MediaAsset = {
 
 export type EditableMediaCampaign = {
   id: string;
+  status: "draft" | "approved" | "published" | "expired";
   assetId: string;
   title: string;
   urgency: "normal" | "important" | "emergency";
@@ -94,14 +95,14 @@ export async function getEditableMediaCampaign(tenantId: string, campaignId: str
     const entry = (await getDemo()).campaigns.find((c) => c.id === campaignId);
     const campaign: EditableMediaCampaign | null = entry?.assetId && entry.content.startsAt && entry.content.endsAt ? {
       ...entry.content, startsAt: entry.content.startsAt, endsAt: entry.content.endsAt,
-      id: entry.id, assetId: entry.assetId, screenIds: entry.screenIds,
+      id: entry.id, status: entry.status, assetId: entry.assetId, screenIds: entry.screenIds,
     } : null;
     return { campaign, error: null };
   }
 
   const { data, error } = await supabase
     .from("campaigns")
-    .select("id,media_asset_id,starts_at,ends_at,media_duration_seconds,title,urgency,timezone,campaign_targets(screen_id)")
+    .select("id,status,media_asset_id,starts_at,ends_at,media_duration_seconds,title,urgency,timezone,campaign_targets(screen_id)")
     .eq("tenant_id", tenantId)
     .eq("id", campaignId)
     .not("media_asset_id", "is", null)
@@ -116,6 +117,7 @@ export async function getEditableMediaCampaign(tenantId: string, campaignId: str
   return {
     campaign: {
       id: data.id,
+      status: data.status as EditableMediaCampaign["status"],
       assetId: data.media_asset_id,
       title: typeof title === "string" ? title : "Media campaign",
       urgency: normalizedUrgency,

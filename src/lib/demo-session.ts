@@ -18,7 +18,7 @@ function validateCampaign(campaign: DemoCampaign): DemoCampaign {
     || (status === "published" && (!screenIds.length || !content.startsAt || !content.endsAt))) throw new Error("Invalid demo campaign");
   new Intl.DateTimeFormat("en", { timeZone: content.timezone });
   if (assetId !== undefined) {
-    if (!demoAssetIds.includes(assetId) || status !== "published") throw new Error("Invalid demo media");
+    if (!demoAssetIds.includes(assetId)) throw new Error("Invalid demo media");
     return { id, status, screenIds, assetId, createdAt, content: { ...parseCampaignFields(content, 3600), copyBlocks: [] } };
   }
   return { id, status, screenIds, createdAt, content: parseCampaignContent(content) };
@@ -29,12 +29,14 @@ export const getDemo = cache(async () => {
   if (!value) return demoWorkspace();
   try {
     const json = inflateRawSync(Buffer.from(value, "base64url"), { maxOutputLength: maxDecoded });
-    const { edits, orders } = JSON.parse(json.toString()) as DemoChanges;
-    if (edits.length > 30 || new Set(edits.map((c) => c.id)).size !== edits.length) return demoWorkspace();
+    // Cookies written before campaigns could be deleted have no deleted list.
+    const { edits, orders, deleted = [] } = JSON.parse(json.toString()) as DemoChanges;
+    if (edits.length > 30 || new Set(edits.map((c) => c.id)).size !== edits.length
+      || !Array.isArray(deleted) || !deleted.every((id) => typeof id === "string" && uuid.test(id))) return demoWorkspace();
     for (const [screen, ids] of Object.entries(orders)) {
       if (!demoScreenIds.includes(screen) || !Array.isArray(ids) || !ids.every((id) => typeof id === "string" && uuid.test(id))) return demoWorkspace();
     }
-    return demoWorkspace({ edits: edits.map(validateCampaign), orders });
+    return demoWorkspace({ edits: edits.map(validateCampaign), orders, deleted });
   } catch {
     return demoWorkspace();
   }
@@ -64,6 +66,23 @@ export async function saveDemoCampaign(input: Pick<DemoCampaign, "content" | "st
   } catch {
     return Response.json({ error: "Review the campaign fields, schedule and target screens." }, { status: 400 });
   }
+}
+
+export async function takeDownDemoCampaign(id: string) {
+  const { campaigns, changes } = await getDemo();
+  const campaign = campaigns.find((c) => c.id === id);
+  if (campaign?.status !== "published") return Response.json({ error: "This campaign is no longer published. Refresh and try again." }, { status: 409 });
+  const edits = [{ ...campaign, status: "draft" as const }, ...changes.edits.filter((c) => c.id !== id)];
+  return save({ ...changes, edits }, { campaignId: id, status: "draft" });
+}
+
+export async function deleteDemoCampaign(id: string) {
+  const { campaigns, changes } = await getDemo();
+  if (!campaigns.some((c) => c.id === id)) return Response.json({ error: "This campaign no longer exists." }, { status: 404 });
+  const edits = changes.edits.filter((c) => c.id !== id);
+  // Sample campaigns come back unless they are remembered as deleted.
+  const isSample = demoWorkspace().campaigns.some((c) => c.id === id);
+  return save({ ...changes, edits, deleted: isSample ? [...changes.deleted, id] : changes.deleted }, { campaignId: id });
 }
 
 export async function reorderDemo(screenId: string, itemIds: unknown) {
