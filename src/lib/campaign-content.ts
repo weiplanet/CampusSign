@@ -14,6 +14,11 @@ export const supportedLanguages = {
 
 export type SupportedLanguageCode = keyof typeof supportedLanguages;
 
+/** Set explicitly, because Arabic copy can open with a Latin name or a number. */
+export function languageDirection(languageCode: string): "rtl" | "ltr" {
+  return languageCode === "ar" ? "rtl" : "ltr";
+}
+
 export type CampaignCopyBlock = {
   languageCode: SupportedLanguageCode;
   languageName: string;

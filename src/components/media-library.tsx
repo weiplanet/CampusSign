@@ -20,7 +20,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { rotationKindLabel, urgencyLabel } from "@/lib/campaign-display";
-import { toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
+import { hasEnded, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
 import { screenStatusLabel } from "@/lib/screen-status";
 import type { Screen } from "@/lib/demo-data";
 import type { EditableMediaCampaign, MediaAsset } from "@/lib/media-data";
@@ -63,6 +63,11 @@ function storageTotal(assets: MediaAsset[]) {
   return formatBytes(assets.reduce((sum, asset) => sum + asset.storageBytes, 0));
 }
 
+// The schedule dialog scrolls, so a new message can land below the visible part.
+function scrollToMessage(message: HTMLDivElement | null) {
+  message?.scrollIntoView({ block: "center" });
+}
+
 export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, configured, canUpload, canSchedule, canDelete, initialCampaign }: MediaLibraryProps) {
   const router = useRouter();
   const initialTimezone = initialCampaign?.timezone ?? defaultTimezone;
@@ -85,6 +90,9 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduledCampaignId, setScheduledCampaignId] = useState<string | null>(null);
   const [isScheduling, startScheduling] = useTransition();
+  // The past end time a publisher has been warned about. Changing it warns again.
+  const [warnedEnd, setWarnedEnd] = useState<string | null>(null);
+  const endedWarning = warnedEnd !== null && warnedEnd === zonedDateTimeLocalToIso(endsAt, timezone);
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -226,6 +234,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
     setSelectedScreenIds([]);
     setScheduleError(null);
     setScheduledCampaignId(null);
+    setWarnedEnd(null);
   }
 
   function closeScheduler() {
@@ -247,6 +256,11 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
     }
     if (!selectedScreenIds.length) {
       setScheduleError("Select at least one screen.");
+      return;
+    }
+    if (hasEnded(endTimestamp) && !endedWarning) {
+      setScheduleError(null);
+      setWarnedEnd(endTimestamp);
       return;
     }
 
@@ -390,9 +404,10 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
               <FieldGroup data-slot="checkbox-group">{screens.map((screen) => <Field className="target-option" orientation="horizontal" key={screen.id}><Checkbox id={`target-${screen.id}`} checked={selectedScreenIds.includes(screen.id)} onCheckedChange={() => toggleScreen(screen.id)} /><FieldLabel className="screen-choice-label" htmlFor={`target-${screen.id}`}><span><b>{screen.name}</b><small>{screen.campus} · {screen.location}</small><small className="target-status"><span className={`status-dot status-dot--${screen.status}`} aria-hidden="true" />{screenStatusLabel(screen.status)}</small></span></FieldLabel></Field>)}</FieldGroup>
             </FieldSet>
           </div>
-          {scheduleError ? <div className="generation-error" role="alert"><strong>Campaign not {editingCampaignId ? "updated" : "scheduled"}</strong><span>{scheduleError}</span></div> : null}
-          {scheduledCampaignId ? <div className="publish-success" role="status"><strong>Campaign {editingCampaignId ? "updated" : "scheduled"}</strong><span>The selected screens will use it during this time window.</span>{selectedScreenIds[0] ? <Link href={`/player/${selectedScreenIds[0]}`} target="_blank">Open player <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
-          <DialogFooter className="media-schedule-actions"><Button variant="outline" size="lg" type="button" disabled={isScheduling} onClick={closeScheduler}>Cancel</Button><Button className="async-action" size="lg" type="button" disabled={isScheduling || Boolean(scheduledCampaignId)} onClick={schedule}>{isScheduling ? <><i className="spinner" /> {editingCampaignId ? "Saving…" : "Scheduling…"}</> : scheduledCampaignId ? (editingCampaignId ? "Saved" : "Scheduled") : (editingCampaignId ? "Save campaign" : "Schedule campaign")}</Button></DialogFooter>
+          {scheduleError ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>Campaign not {editingCampaignId ? "updated" : "scheduled"}</strong><span>{scheduleError}</span></div> : null}
+          {endedWarning && !scheduledCampaignId ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>This end time has already passed</strong><span>{editingCampaignId ? "Saving takes this campaign off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or schedule it anyway."}</span></div> : null}
+          {scheduledCampaignId ? <div ref={scrollToMessage} className="publish-success" role="status"><strong>Campaign {editingCampaignId ? "updated" : "scheduled"}</strong><span>{endedWarning ? "The end time has passed, so no screen will show it." : "The selected screens will use it during this time window."}</span>{selectedScreenIds[0] && !endedWarning ? <Link href={`/player/${selectedScreenIds[0]}`} target="_blank">Open player <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
+          <DialogFooter className="media-schedule-actions"><Button variant="outline" size="lg" type="button" disabled={isScheduling} onClick={closeScheduler}>Cancel</Button><Button className="async-action" size="lg" type="button" disabled={isScheduling || Boolean(scheduledCampaignId)} onClick={schedule}>{isScheduling ? <><i className="spinner" /> {editingCampaignId ? "Saving…" : "Scheduling…"}</> : scheduledCampaignId ? (editingCampaignId ? "Saved" : "Scheduled") : endedWarning ? (editingCampaignId ? "Save anyway" : "Schedule anyway") : (editingCampaignId ? "Save campaign" : "Schedule campaign")}</Button></DialogFooter>
         </DialogContent>
       </Dialog> : null}
     </div>
