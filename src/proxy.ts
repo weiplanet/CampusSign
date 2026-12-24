@@ -24,7 +24,11 @@ export async function proxy(request: NextRequest) {
   const isSignIn = request.nextUrl.pathname === "/sign-in";
 
   if (!signedIn && isProtected) return NextResponse.redirect(new URL("/sign-in", request.url));
-  if (signedIn && isSignIn) return NextResponse.redirect(new URL("/studio", request.url));
+  // A token can outlive its session or account. Studio checks with Supabase and sends
+  // those people here, so check the same way before sending anyone back.
+  if (signedIn && isSignIn && (await supabase.auth.getUser()).data.user) {
+    return NextResponse.redirect(new URL("/studio", request.url));
+  }
   return response;
 }
 
