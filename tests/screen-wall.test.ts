@@ -13,7 +13,7 @@ function screen(name: string, status: Screen["status"], campus = "Vancouver"): S
     orientation: "landscape",
     status,
     lastSeenAt: status === "online" ? new Date().toISOString() : status === "offline" ? new Date(Date.now() - 7_200_000).toISOString() : null,
-    timezone: null,
+    timezone: null, phoneSlug: null,
   };
 }
 

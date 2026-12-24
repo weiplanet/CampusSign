@@ -1,7 +1,7 @@
 import "server-only";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
-import { screenStatusFromHeartbeat } from "@/lib/screen-status";
+import { screenFromRow } from "@/lib/screen-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type RotationState = "live" | "scheduled" | "expired" | "inactive";
@@ -177,10 +177,10 @@ export async function getStudioScreenRotation(tenantId: string, screenId: string
   }
 
   const [{ data: screenRow, error: screenError }, { data: playlistRow, error: playlistError }] = await Promise.all([
-    supabase.from("screens").select("id,name,campus,location,tags,orientation,timezone,last_seen_at").eq("tenant_id", tenantId).eq("id", screenId).maybeSingle(),
+    supabase.from("screens").select("*").eq("tenant_id", tenantId).eq("id", screenId).maybeSingle(),
     supabase.from("playlists").select(rotationSelect).eq("tenant_id", tenantId).eq("screen_id", screenId).eq("is_default", true).maybeSingle(),
   ]);
   const error = screenError?.message ?? playlistError?.message ?? null;
-  const screen = screenRow ? ({ ...screenRow, tags: screenRow.tags ?? [], lastSeenAt: screenRow.last_seen_at, status: screenStatusFromHeartbeat(screenRow.last_seen_at) } as unknown as Screen) : null;
+  const screen = screenRow ? screenFromRow(screenRow) : null;
   return { screen, rotation: playlistRow ? mapRotation(playlistRow as unknown as PlaylistRow) : null, error };
 }

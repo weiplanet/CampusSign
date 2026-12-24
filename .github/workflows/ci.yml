@@ -74,6 +74,7 @@ jobs:
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/pairing.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/media-approval.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/phone-notices.sql
       - run: npm run build
       - name: Smoke test the production server and browser sign-in page
         run: |

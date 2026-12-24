@@ -5,7 +5,7 @@ import { AppIcon } from "@/components/app-icon";
 import { AddScreenDialog } from "@/components/add-screen-dialog";
 import { EditScreenDialog } from "@/components/edit-screen-dialog";
 import { StudioShell } from "@/components/studio-shell";
-import { getStudioScreenRotations } from "@/lib/screen-rotation";
+import { getStudioScreenRotations, type ScreenRotation } from "@/lib/screen-rotation";
 import { formatLastSeen, screenStatusLabel } from "@/lib/screen-status";
 import { getStudioScreens } from "@/lib/studio-data";
 import { getWorkspace } from "@/lib/workspace";
@@ -13,6 +13,12 @@ import { buildWall, networkSummary } from "@/lib/screen-wall";
 
 export const metadata: Metadata = { title: "Screens" };
 export const dynamic = "force-dynamic";
+
+/** Phones list every live notice, while a TV plays only the most urgent ones. */
+function noticeCount(rotation?: ScreenRotation) {
+  const count = rotation?.items.filter((item) => item.state === "live").length ?? 0;
+  return `${count} notice${count === 1 ? "" : "s"}`;
+}
 
 export default async function ScreensPage() {
   const access = await getWorkspace();
@@ -49,14 +55,16 @@ export default async function ScreensPage() {
               </div>
               <div className="wall-body">
                 <h2>{screen.name}</h2>
-                <p className="wall-place">{screen.campus} · {screen.location} · {screen.orientation === "portrait" ? "Portrait" : "Landscape"}</p>
+                <p className="wall-place">{screen.campus} · {screen.location}{screen.phoneSlug ? "" : screen.orientation === "portrait" ? " · Portrait" : " · Landscape"}</p>
                 <p className="wall-status">
                   <span className={`status-dot status-dot--${screen.status}`} aria-hidden="true" />
                   <strong>{screenStatusLabel(screen.status)}</strong>{formatLastSeen(screen.lastSeenAt) ? ` · ${formatLastSeen(screen.lastSeenAt)}` : ""}
                 </p>
                 {unseen ? <p className="wall-warning" role="status">Live here, but {screen.status === "unpaired" ? "no player has ever connected to this screen" : "the screen has gone dark"}, so nobody is reading it.</p> : null}
                 <p className="wall-playing">
-                  {playing
+                  {playing && screen.phoneSlug
+                    ? `${noticeCount(rotation)} on the phone page`
+                    : playing
                     ? `${rotation?.slideCount} slide${rotation?.slideCount === 1 ? "" : "s"} in a ${rotation?.durationSeconds} second loop`
                     : rotation?.items.length
                       ? `${rotation.items.length} scheduled item${rotation.items.length === 1 ? "" : "s"}, none of them active now`
@@ -64,9 +72,9 @@ export default async function ScreensPage() {
                 </p>
               </div>
               <div className="wall-actions">
-                <Link className="button button--secondary" href={`/studio/screens/${screen.id}`}>{readOnly ? "View rotation" : "Manage rotation"}</Link>
-                {canUpdate && <Link className="button button--secondary" href={`/studio/screens/${screen.id}#device`}>Manage device</Link>}
-                <Link className="button button--quiet" href={`/player/${screen.id}`} target="_blank">Preview screen <AppIcon icon={ArrowUpRight01Icon} size={15} /></Link>
+                <Link className="button button--secondary" href={`/studio/screens/${screen.id}`}>{readOnly ? "View rotation" : screen.phoneSlug ? "Manage notices" : "Manage rotation"}</Link>
+                {screen.phoneSlug ? <Link className="button button--secondary" href={`/studio/screens/${screen.id}#share`}>Link and QR code</Link> : canUpdate && <Link className="button button--secondary" href={`/studio/screens/${screen.id}#device`}>Manage device</Link>}
+                <Link className="button button--quiet" href={screen.phoneSlug ? `/s/${screen.phoneSlug}` : `/player/${screen.id}`} target="_blank">{screen.phoneSlug ? "Open phone page" : "Preview screen"} <AppIcon icon={ArrowUpRight01Icon} size={15} /></Link>
                 {canUpdate ? <EditScreenDialog screen={screen} tenantId={tenantId} workspaceTimezone={settings.timezone} /> : null}
               </div>
             </article>

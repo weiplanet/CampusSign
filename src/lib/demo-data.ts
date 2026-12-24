@@ -14,6 +14,8 @@ export type Screen = {
   lastSeenAt: string | null;
   /** Null means the screen follows the workspace timezone. */
   timezone: string | null;
+  /** Link name of a public phone page. Null means a TV. */
+  phoneSlug: string | null;
 };
 
 export type DemoCampaign = {
@@ -34,6 +36,8 @@ const displays = [
   ["Learning commons", "Maple Grove", "Library", "Students"],
   ["Arts hall", "Harbour Point", "Studio wing", "Arts"],
   ["Gym lobby", "Harbour Point", "Athletics centre", "Sports"],
+  ["Student phones", "Cedar Heights", "Phone page", "Phones", "demo-cedar-heights"],
+  ["Student phones", "Maple Grove", "Phone page", "Phones", "demo-maple-grove"],
 ];
 
 export const demoScreenIds = displays.map((_, index) => {
@@ -69,7 +73,7 @@ function seedCampaigns(now: number): DemoCampaign[] {
     });
   }
   const english = (headline: string, body: string): CampaignCopyBlock => ({ languageCode: "en", languageName: "English", headline, body });
-  add("Family welcome night", [1, 3, 5], [
+  add("Family welcome night", [1, 3, 5, 7, 8], [
     english("Meet your teachers", "Join us in the library at 6 pm. Student guides will meet families at the main entrance."),
     { languageCode: "fr", languageName: "French", headline: "Rencontrez vos enseignants", body: "Rendez-vous à la bibliothèque à 18 h. Des élèves guideront les familles depuis l’entrée principale." },
     { languageCode: "zh-Hans", languageName: "Simplified Chinese", headline: "家长见面会", body: "请各位家长于下午六点到图书馆集合。学生志愿者将在学校正门迎接大家。" },
@@ -79,7 +83,7 @@ function seedCampaigns(now: number): DemoCampaign[] {
   add("After-school art club", [2, 5], 2);
   add("Garden volunteers", [1, 2], [english("Help plant the school garden", "Meet by the greenhouse after lunch. Gloves and tools provided.")], -1, 12, true);
   add("Science fair registration", [3, 4], [english("Bring your experiments", "Register your team in room 12 before Friday.")], 3, 48);
-  add("Library hours", [4], [english("Study space open until 5", "Reserve a quiet room at the library desk.")]);
+  add("Library hours", [4, 8], [english("Study space open until 5", "Reserve a quiet room at the library desk.")]);
   add("School photo day", [1, 3], [english("Class photos today", "Please meet your teacher in the gym.")], -48, -24);
   add("Basketball practice", [6], [english("Team practice", "Bring indoor shoes and a water bottle.")], 5, 10);
   add("Student council", [5], [english("Have your say", "Bring your ideas to the council meeting in room 14.")], 4, 24, true);
@@ -87,11 +91,11 @@ function seedCampaigns(now: number): DemoCampaign[] {
 }
 
 export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {}, deleted: [] }, now = Date.now()) {
-  const screens = displays.map(([name, campus, location, tag], i): Screen => ({
-    id: demoScreenIds[i], name, campus, location, tags: [tag], timezone: null,
-    orientation: i === 2 ? "portrait" : "landscape",
+  const screens = displays.map(([name, campus, location, tag, phoneSlug = null], i): Screen => ({
+    id: demoScreenIds[i], name, campus, location, tags: [tag], timezone: null, phoneSlug,
+    orientation: i === 2 || phoneSlug ? "portrait" : "landscape",
     status: i === 5 ? "unpaired" : i === 3 ? "offline" : "online",
-    lastSeenAt: i === 5 ? null : new Date(now - (i === 3 ? 42 * 60000 : 15000)).toISOString(),
+    lastSeenAt: i === 5 || phoneSlug ? null : new Date(now - (i === 3 ? 42 * 60000 : 15000)).toISOString(),
   }));
   const replaced = new Set([...changes.edits.map((c) => c.id), ...changes.deleted]);
   const campaigns = [...changes.edits, ...seedCampaigns(now).filter((c) => !replaced.has(c.id))];

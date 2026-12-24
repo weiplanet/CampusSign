@@ -11,10 +11,11 @@ Apply only missing migrations in filename order. Do not rerun the baseline or se
 | Most recent migration installed | Next step |
 | --- | --- |
 | Initial schema | Apply [workspace settings](../supabase/migrations/202612170001_workspace_settings.sql), then the migrations below in order |
-| Workspace settings | Apply [screen pairing](../supabase/migrations/202612170002_screen_pairing.sql) and [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then [member removal](../supabase/migrations/202612240001_member_removal.sql) |
-| Screen pairing | Run [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then [member removal](../supabase/migrations/202612240001_member_removal.sql), in the Supabase SQL Editor. Existing devices stay paired. |
-| Media permissions | Run [member removal](../supabase/migrations/202612240001_member_removal.sql). |
-| Member removal | No additional beta SQL is needed. |
+| Workspace settings | Apply [screen pairing](../supabase/migrations/202612170002_screen_pairing.sql) and [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then the migrations below in order |
+| Screen pairing | Run [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then the migrations below in order, in the Supabase SQL Editor. Existing devices stay paired. |
+| Media permissions | Run [member removal](../supabase/migrations/202612240001_member_removal.sql), then [phone notices](../supabase/migrations/202612240002_phone_notices.sql). |
+| Member removal | Run [phone notices](../supabase/migrations/202612240002_phone_notices.sql). |
+| Phone notices | No additional beta SQL is needed. |
 
 The media permissions migration protects approved files from direct edits. Custom clients must upload a new asset for replacements and use `create_document_asset` for PDFs. The migration does not rewrite existing media, campaigns or schedules.
 
@@ -49,7 +50,7 @@ This guide uses the Supabase dashboard SQL editor. Start from a fresh clone of [
 ### 1. Create the database
 
 1. Create a Supabase Cloud project.
-2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612240001_member_removal.sql`.
+2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612240002_phone_notices.sql`.
 3. Add `http://localhost:3000/accept-invite`, `http://localhost:3000/reset-password` and the deployed equivalents to the Supabase Auth allowed redirect URLs.
 4. Disable new public sign-ups in Supabase Auth for an invitation-only installation. Add the initial owner from the dashboard as described below.
 
@@ -144,6 +145,14 @@ Open [the home page](http://localhost:3000) and choose **Sign in**. Use the owne
 
 In **Settings**, owners and admins can change the organization name, upload or remove a Studio logo (PNG, JPEG or WebP up to 2 MB), and set a timezone and default announcement language. The browser converts the logo to a small WebP thumbnail. New schedules inherit the workspace timezone; existing campaign times and explicit screen timezone overrides are preserved.
 
+### Share notices with phones
+
+1. In **Screens**, as an owner or admin, choose **Add screen** and set the type to **Student phones**. Enter the school and a link name. The link name cannot be changed later.
+2. Open **Link and QR code** on the new screen. Copy the link or download the QR code. To show the code on displays, upload the downloaded image to the media library.
+3. When publishing an announcement, select that school's phone screen, with or without any TVs.
+
+Students open `/s/your-link-name`. They see that school's current notices in their phone's language, then the workspace's default language, then English. The page needs no account, so anyone with the link can read it. Leave out names and personal details. Image, PDF and video campaigns cannot be sent to phones. Removing the screen turns its link off.
+
 ### Pair a TV
 
 1. On the TV, open `/pair` at your deployed origin in a signed-out browser with persistent cookies. Use this address as the kiosk startup URL. Locally, use [localhost:3000/pair](http://localhost:3000/pair) in a separate browser profile.
@@ -210,6 +219,7 @@ To verify tenant isolation, run `supabase/tests/rls.sql` in the Supabase SQL edi
 | `/studio/users` | Invite and remove members, and manage roles |
 | `/studio/settings` | Change workspace branding and defaults as an owner or admin |
 | `/studio/workspaces` | Choose from the signed-in account's memberships |
+| `/s/[slug]` | Public notice page for phones |
 | `/player/[screenId]` | Full-screen display player |
 | `/pair` | Register a signed-out display or reopen its assigned player |
 

@@ -76,6 +76,19 @@ assert.ok(!(await playing()).includes(campaignId), "A campaign that was taken do
 await request(`${campaign}/take-down`, "POST", undefined, 409);
 await request(publish, "PATCH", draft);
 assert.ok((await playing()).includes(campaignId));
+// A notice reaches one school's phones, without a TV, only when that screen is chosen.
+const cedarPhones = "77777777-7777-4777-8777-777777777777";
+const phones = async (school, language = "en") => (await fetch(`${base}/s/${school}`, { headers: { cookie, "Accept-Language": language } })).text();
+assert.ok(!(await phones("demo-cedar-heights")).includes("New headline"), "A notice reached phones without being chosen");
+await request(publish, "PATCH", { ...draft, screenIds: [cedarPhones] });
+assert.match(await phones("demo-cedar-heights"), /New headline/);
+assert.ok(!(await phones("demo-maple-grove")).includes("New headline"), "A notice reached another school's phones");
+assert.match(await phones("demo-cedar-heights", "fr-CA,en;q=0.5"), /Rencontrez vos enseignants/);
+assert.match(await phones("demo-cedar-heights", "de"), /Meet your teachers/);
+assert.equal((await fetch(`${base}/s/other`)).status, 404);
+await request(`${campaign}/take-down`, "POST");
+assert.ok(!(await phones("demo-cedar-heights")).includes("New headline"), "A notice that was taken down stayed on phones");
+await request(publish, "PATCH", draft);
 // One campaign made here, then one sample campaign and one media campaign.
 for (const id of [campaignId, notice.campaignId, guide.campaignId]) {
   await request(`/api/campaigns/${id}`, "DELETE");
@@ -87,4 +100,4 @@ cookie = "";
 assert.equal((await request(active)).configVersion, initial.configVersion, "Another visitor saw the changes");
 cookie = "campussign-demo-v1=corrupt";
 assert.equal((await request(active)).configVersion, initial.configVersion);
-console.log("Demo playback, publishing, scheduling, ordering, take down, deletion and browser isolation passed.");
+console.log("Demo playback, publishing, scheduling, ordering, take down, deletion, phone pages and browser isolation passed.");

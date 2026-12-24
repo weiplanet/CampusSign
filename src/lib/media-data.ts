@@ -1,7 +1,7 @@
 import "server-only";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
-import { screenStatusFromHeartbeat } from "@/lib/screen-status";
+import { screenFromRow } from "@/lib/screen-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type MediaAsset = {
@@ -38,7 +38,8 @@ export async function getMediaLibraryData(tenantId: string) {
     const { assets, screens } = await getDemo();
     return {
       assets,
-      screens,
+      // Phone pages show text notices only.
+      screens: screens.filter((screen) => !screen.phoneSlug),
       role: null as string | null,
       configured: false,
       error: null as string | null,
@@ -48,7 +49,7 @@ export async function getMediaLibraryData(tenantId: string) {
   const [{ data: authData }, { data: assetRows, error: assetError }, { data: screenRows, error: screenError }] = await Promise.all([
     supabase.auth.getUser(),
     supabase.from("media_assets").select("id,title,kind,mime_type,storage_path,size_bytes,created_at,media_asset_pages(storage_path,size_bytes),campaigns(count)").eq("tenant_id", tenantId).order("created_at", { ascending: false }),
-    supabase.from("screens").select("id,name,campus,location,tags,orientation,timezone,last_seen_at").eq("tenant_id", tenantId).order("campus").order("name"),
+    supabase.from("screens").select("*").eq("tenant_id", tenantId).order("campus").order("name"),
   ]);
 
   if (assetError || screenError) {
@@ -82,7 +83,7 @@ export async function getMediaLibraryData(tenantId: string) {
 
   return {
     assets,
-    screens: (screenRows ?? []).map(({ last_seen_at, ...screen }) => ({ ...screen, tags: screen.tags ?? [], lastSeenAt: last_seen_at, status: screenStatusFromHeartbeat(last_seen_at) })) as Screen[],
+    screens: (screenRows ?? []).map(screenFromRow).filter((screen) => !screen.phoneSlug),
     role: membership?.role ?? null,
     configured: true,
     error: null as string | null,
