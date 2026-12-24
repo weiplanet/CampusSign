@@ -25,7 +25,7 @@ export type DemoCampaign = {
   createdAt: string;
 };
 
-export type DemoChanges = { edits: DemoCampaign[]; orders: Record<string, string[]> };
+export type DemoChanges = { edits: DemoCampaign[]; orders: Record<string, string[]>; deleted: string[] };
 
 const displays = [
   ["Main entrance", "Cedar Heights", "Welcome desk", "Entrance"],
@@ -86,15 +86,15 @@ function seedCampaigns(now: number): DemoCampaign[] {
   return campaigns;
 }
 
-export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {} }, now = Date.now()) {
+export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {}, deleted: [] }, now = Date.now()) {
   const screens = displays.map(([name, campus, location, tag], i): Screen => ({
     id: demoScreenIds[i], name, campus, location, tags: [tag], timezone: null,
     orientation: i === 2 ? "portrait" : "landscape",
     status: i === 5 ? "unpaired" : i === 3 ? "offline" : "online",
     lastSeenAt: i === 5 ? null : new Date(now - (i === 3 ? 42 * 60000 : 15000)).toISOString(),
   }));
-  const edited = new Set(changes.edits.map((c) => c.id));
-  const campaigns = [...changes.edits, ...seedCampaigns(now).filter((c) => !edited.has(c.id))];
+  const replaced = new Set([...changes.edits.map((c) => c.id), ...changes.deleted]);
+  const campaigns = [...changes.edits, ...seedCampaigns(now).filter((c) => !replaced.has(c.id))];
   const summaries = campaigns.map(({ id, status, content, screenIds, assetId, createdAt }): CampaignSummary => ({
     id, status, createdAt, title: content.title, urgency: content.urgency, startsAt: content.startsAt, endsAt: content.endsAt,
     targetCount: screenIds.length, targetScreenIds: screenIds, firstScreenId: screenIds[0] ?? null,

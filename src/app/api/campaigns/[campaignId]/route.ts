@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseCampaignContent } from "@/lib/campaign-content";
-import { saveDemoCampaign } from "@/lib/demo-session";
+import { deleteDemoCampaign, saveDemoCampaign } from "@/lib/demo-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type SaveDraftRequest = { content?: unknown; screenIds?: unknown };
@@ -36,4 +36,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ca
     const message = error instanceof Error ? error.message : "Unable to save campaign draft.";
     return NextResponse.json({ error: message.includes("invalid") || message.includes("exceeds") || message.includes("copy block") ? "Review the campaign fields before saving." : "Unable to save campaign draft." }, { status: 400 });
   }
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ campaignId: string }> }) {
+  const { campaignId } = await params;
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return deleteDemoCampaign(campaignId);
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) return NextResponse.json({ error: "Sign in before deleting a campaign." }, { status: 401 });
+
+  // RLS lets only owners and admins delete. Copy, targets and playlist entries cascade.
+  const { data, error } = await supabase.from("campaigns").delete().eq("id", campaignId).select("id").maybeSingle();
+  if (error) {
+    console.error("Campaign deletion failed", { code: error.code, message: error.message });
+    return NextResponse.json({ error: "The campaign could not be deleted. Try again." }, { status: 500 });
+  }
+  if (!data) return NextResponse.json({ error: "This campaign no longer exists, or your role cannot delete it." }, { status: 404 });
+
+  return NextResponse.json({ campaignId: data.id });
 }

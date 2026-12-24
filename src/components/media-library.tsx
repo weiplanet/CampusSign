@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { ArrowUpRight01Icon, FileImageIcon, FilePlayIcon, FolderLibraryIcon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
+import { CampaignActions } from "@/components/campaign-actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -19,7 +20,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { rotationKindLabel, urgencyLabel } from "@/lib/campaign-display";
+import { campaignDisplayState, rotationKindLabel, urgencyLabel } from "@/lib/campaign-display";
 import { hasEnded, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
 import { screenStatusLabel } from "@/lib/screen-status";
 import type { Screen } from "@/lib/demo-data";
@@ -100,6 +101,8 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
   const [deletedCount, setDeletedCount] = useState(0);
   const [pendingPaths, setPendingPaths] = useState<string[]>([]);
   const [isDeleting, startDeleting] = useTransition();
+  // A campaign that was taken down is a draft: saving it puts it on screens again.
+  const editingPublished = editingCampaignId !== null && initialCampaign?.status === "published";
   const unused = assets.filter((asset) => asset.campaignCount === 0);
   const checked = unused.filter((asset) => checkedIds.includes(asset.id));
   const visibleAssets = unusedOnly ? unused : assets;
@@ -404,10 +407,10 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
               <FieldGroup data-slot="checkbox-group">{screens.map((screen) => <Field className="target-option" orientation="horizontal" key={screen.id}><Checkbox id={`target-${screen.id}`} checked={selectedScreenIds.includes(screen.id)} onCheckedChange={() => toggleScreen(screen.id)} /><FieldLabel className="screen-choice-label" htmlFor={`target-${screen.id}`}><span><b>{screen.name}</b><small>{screen.campus} · {screen.location}</small><small className="target-status"><span className={`status-dot status-dot--${screen.status}`} aria-hidden="true" />{screenStatusLabel(screen.status)}</small></span></FieldLabel></Field>)}</FieldGroup>
             </FieldSet>
           </div>
-          {scheduleError ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>Campaign not {editingCampaignId ? "updated" : "scheduled"}</strong><span>{scheduleError}</span></div> : null}
-          {endedWarning && !scheduledCampaignId ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>This end time has already passed</strong><span>{editingCampaignId ? "Saving takes this campaign off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or schedule it anyway."}</span></div> : null}
-          {scheduledCampaignId ? <div ref={scrollToMessage} className="publish-success" role="status"><strong>Campaign {editingCampaignId ? "updated" : "scheduled"}</strong><span>{endedWarning ? "The end time has passed, so no screen will show it." : "The selected screens will use it during this time window."}</span>{selectedScreenIds[0] && !endedWarning ? <Link href={`/player/${selectedScreenIds[0]}`} target="_blank">Open player <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
-          <DialogFooter className="media-schedule-actions"><Button variant="outline" size="lg" type="button" disabled={isScheduling} onClick={closeScheduler}>Cancel</Button><Button className="async-action" size="lg" type="button" disabled={isScheduling || Boolean(scheduledCampaignId)} onClick={schedule}>{isScheduling ? <><i className="spinner" /> {editingCampaignId ? "Saving…" : "Scheduling…"}</> : scheduledCampaignId ? (editingCampaignId ? "Saved" : "Scheduled") : endedWarning ? (editingCampaignId ? "Save anyway" : "Schedule anyway") : (editingCampaignId ? "Save campaign" : "Schedule campaign")}</Button></DialogFooter>
+          {scheduleError ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>Campaign not {editingPublished ? "updated" : "scheduled"}</strong><span>{scheduleError}</span></div> : null}
+          {endedWarning && !scheduledCampaignId ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>This end time has already passed</strong><span>{editingPublished ? "Saving takes this campaign off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or schedule it anyway."}</span></div> : null}
+          {scheduledCampaignId ? <div ref={scrollToMessage} className="publish-success" role="status"><strong>Campaign {editingPublished ? "updated" : "scheduled"}</strong><span>{endedWarning ? "The end time has passed, so no screen will show it." : "The selected screens will use it during this time window."}</span>{selectedScreenIds[0] && !endedWarning ? <Link href={`/player/${selectedScreenIds[0]}`} target="_blank">Open player <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
+          <DialogFooter className="media-schedule-actions">{editingCampaignId && initialCampaign ? <CampaignActions campaignId={editingCampaignId} title={initialCampaign.title} onScreens={["live", "scheduled"].includes(campaignDisplayState(initialCampaign, new Date()).key)} isMedia canManage={canSchedule} /> : null}<Button variant="outline" size="lg" type="button" disabled={isScheduling} onClick={closeScheduler}>Cancel</Button><Button className="async-action" size="lg" type="button" disabled={isScheduling || Boolean(scheduledCampaignId)} onClick={schedule}>{isScheduling ? <><i className="spinner" /> {editingPublished ? "Saving…" : "Scheduling…"}</> : scheduledCampaignId ? (editingPublished ? "Saved" : "Scheduled") : endedWarning ? (editingPublished ? "Save anyway" : "Schedule anyway") : (editingPublished ? "Save campaign" : "Schedule campaign")}</Button></DialogFooter>
         </DialogContent>
       </Dialog> : null}
     </div>

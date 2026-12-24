@@ -13,6 +13,7 @@ See [beta release notes](docs/releases/v0.1.0.md) for installation, upgrade and 
 - Interactive demo with six simulated screens, multilingual playback, sample media and temporary per-browser changes.
 
 - Media cleanup: see campaign usage and estimated storage, filter unused files and confirm bulk deletion as an owner or admin.
+- Take down, delete and duplicate announcements. Media campaigns can be taken down and deleted. Taking down and deleting need owner or admin access.
 - Public home page with links to Studio, Screens and the Library.
 - A local demo quick start, Supabase installation guide, community policies and automated pull request checks.
 

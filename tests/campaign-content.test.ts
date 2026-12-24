@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDraftCampaignContent, parseCampaignContent, supportedLanguages, type CampaignContent, type SupportedLanguageCode } from "../src/lib/campaign-content.ts";
+import { createDraftCampaignContent, duplicateCampaignContent, parseCampaignContent, supportedLanguages, type CampaignContent, type SupportedLanguageCode } from "../src/lib/campaign-content.ts";
 
 function filledContent(languageCodes: SupportedLanguageCode[] = ["en"]): CampaignContent {
   return {
@@ -54,4 +54,20 @@ test("rejects a campaign without copy blocks", () => {
   const content = filledContent();
   content.copyBlocks = [];
   assert.throws(() => parseCampaignContent(content), /at least one copy block/);
+});
+
+test("a duplicate keeps the copy but needs its own dates", () => {
+  const original = filledContent(["en", "fr"]);
+  const copy = duplicateCampaignContent(original);
+  assert.equal(copy.title, `Copy of ${original.title}`);
+  assert.deepEqual(copy.copyBlocks, original.copyBlocks);
+  assert.equal(copy.startsAt, null);
+  assert.equal(copy.endsAt, null);
+  assert.equal(duplicateCampaignContent(copy).title, copy.title);
+});
+
+test("a duplicated title stays within the limit without splitting an emoji", () => {
+  const copy = duplicateCampaignContent({ ...filledContent(), title: `${"a".repeat(91)}\u{1F392}` });
+  assert.equal(copy.title, `Copy of ${"a".repeat(91)}`);
+  assert.doesNotThrow(() => parseCampaignContent(copy));
 });
