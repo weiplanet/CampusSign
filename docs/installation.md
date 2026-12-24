@@ -13,9 +13,10 @@ Apply only missing migrations in filename order. Do not rerun the baseline or se
 | Initial schema | Apply [workspace settings](../supabase/migrations/202612170001_workspace_settings.sql), then the migrations below in order |
 | Workspace settings | Apply [screen pairing](../supabase/migrations/202612170002_screen_pairing.sql) and [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then the migrations below in order |
 | Screen pairing | Run [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then the migrations below in order, in the Supabase SQL Editor. Existing devices stay paired. |
-| Media permissions | Run [member removal](../supabase/migrations/202612240001_member_removal.sql), then [phone notices](../supabase/migrations/202612240002_phone_notices.sql). |
-| Member removal | Run [phone notices](../supabase/migrations/202612240002_phone_notices.sql). |
-| Phone notices | No additional beta SQL is needed. |
+| Media permissions | Run [member removal](../supabase/migrations/202612240001_member_removal.sql), then [phone notices](../supabase/migrations/202612240002_phone_notices.sql) and [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql). |
+| Member removal | Run [phone notices](../supabase/migrations/202612240002_phone_notices.sql), then [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql). |
+| Phone notices | Run [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql). |
+| Reserved phone links | No additional beta SQL is needed. |
 
 The media permissions migration protects approved files from direct edits. Custom clients must upload a new asset for replacements and use `create_document_asset` for PDFs. The migration does not rewrite existing media, campaigns or schedules.
 
@@ -50,7 +51,7 @@ This guide uses the Supabase dashboard SQL editor. Start from a fresh clone of [
 ### 1. Create the database
 
 1. Create a Supabase Cloud project.
-2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612240002_phone_notices.sql`.
+2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612240003_reserve_phone_links.sql`.
 3. Add `http://localhost:3000/accept-invite`, `http://localhost:3000/reset-password` and the deployed equivalents to the Supabase Auth allowed redirect URLs.
 4. Disable new public sign-ups in Supabase Auth for an invitation-only installation. Add the initial owner from the dashboard as described below.
 
@@ -151,7 +152,7 @@ In **Settings**, owners and admins can change the organization name, upload or r
 2. Open **Link and QR code** on the new screen. Copy the link or download the QR code. To show the code on displays, upload the downloaded image to the media library.
 3. When publishing an announcement, select that school's phone screen, with or without any TVs.
 
-Students open `/s/your-link-name`. They see that school's current notices in their phone's language, then the workspace's default language, then English. The page needs no account, so anyone with the link can read it. Leave out names and personal details. Image, PDF and video campaigns cannot be sent to phones. Removing the screen turns its link off.
+Students open `/s/your-link-name`. They see that school's current notices in their phone's language, then the workspace's default language, then English. The page needs no account, so anyone with the link can read it. Leave out names and personal details. Image, PDF and video campaigns cannot be sent to phones. Removing the screen turns its link off. The link name stays reserved for your workspace, so you can add it back later.
 
 ### Pair a TV
 

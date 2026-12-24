@@ -103,4 +103,37 @@ begin
   if public.phone_notices('test-maple') is not null then raise exception 'Removed phone page still opens'; end if;
 end;
 $$;
+-- The school can bring its own link back, but cannot see who holds the others.
+insert into public.screens (tenant_id, name, campus, phone_slug)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Student phones', 'Maple Grove', 'test-maple');
+delete from public.screens where phone_slug = 'test-maple';
+do $$
+begin
+  perform 1 from public.phone_links;
+  raise exception 'Reserved links are readable';
+exception when insufficient_privilege then null;
+end;
+$$;
+reset role;
+
+insert into public.tenants (id, name, timezone) values
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Other workspace', 'UTC'),
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Closed workspace', 'UTC');
+insert into public.screens (tenant_id, name, campus, phone_slug)
+values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Student phones', 'Closed', 'test-closed');
+delete from public.tenants where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+do $$
+declare
+  link text;
+begin
+  foreach link in array array['test-maple', 'test-closed'] loop
+    begin
+      insert into public.screens (tenant_id, name, campus, phone_slug)
+      values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Student phones', 'Other', link);
+      raise exception 'Another workspace took over the link %', link;
+    exception when unique_violation then null;
+    end;
+  end loop;
+end;
+$$;
 rollback;
