@@ -271,4 +271,79 @@ end;
 $$;
 
 reset role;
+
+-- Removing members and screens. The test actor is an admin here.
+insert into auth.users (id, email) values
+  ('c0000000-0000-4000-8000-000000000001', 'other-owner@example.invalid'),
+  ('c0000000-0000-4000-8000-000000000002', 'other-admin@example.invalid'),
+  ('c0000000-0000-4000-8000-000000000003', 'editor@example.invalid'),
+  ('c0000000-0000-4000-8000-000000000004', 'other-workspace@example.invalid');
+insert into public.tenant_memberships (tenant_id, user_id, role) values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'c0000000-0000-4000-8000-000000000001', 'owner'),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'c0000000-0000-4000-8000-000000000002', 'admin'),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'c0000000-0000-4000-8000-000000000003', 'editor'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'c0000000-0000-4000-8000-000000000004', 'viewer');
+insert into public.campaigns (id, tenant_id, title, urgency, timezone, display_duration_seconds, status, starts_at, ends_at, created_by)
+select '55555555-5555-4555-8555-555555555556', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Screen removal fixture', 'normal',
+  'America/Vancouver', 12, 'published', now() - interval '1 hour', now() + interval '1 hour', user_id from test_actor;
+insert into public.campaign_targets (campaign_id, screen_id)
+values ('55555555-5555-4555-8555-555555555556', '11111111-1111-4111-8111-111111111111');
+
+select set_config('request.jwt.claim.sub', 'c0000000-0000-4000-8000-000000000003', true);
+set local role authenticated;
+do $$
+begin
+  delete from public.tenant_memberships where tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  if found then raise exception 'Editor removed a member'; end if;
+  delete from public.screens where id = '11111111-1111-4111-8111-111111111111';
+  if found then raise exception 'Editor removed a screen'; end if;
+end;
+$$;
+reset role;
+
+select set_config('request.jwt.claim.sub', user_id::text, true) from test_actor;
+set local role authenticated;
+do $$
+begin
+  delete from public.tenant_memberships where user_id = auth.uid();
+  if found then raise exception 'Admin removed their own membership'; end if;
+  delete from public.tenant_memberships where user_id = 'c0000000-0000-4000-8000-000000000001';
+  if found then raise exception 'Admin removed an owner'; end if;
+  delete from public.tenant_memberships where user_id = 'c0000000-0000-4000-8000-000000000002';
+  if not found then raise exception 'Admin could not remove another admin'; end if;
+  delete from public.tenant_memberships where user_id = 'c0000000-0000-4000-8000-000000000003';
+  if not found then raise exception 'Admin could not remove an editor'; end if;
+  delete from public.screens where id = '44444444-4444-4444-8444-444444444444';
+  if found then raise exception 'Admin removed a screen in another workspace'; end if;
+  delete from public.screens where id = '11111111-1111-4111-8111-111111111111';
+  if not found then raise exception 'Admin could not remove a screen'; end if;
+  if exists (select 1 from public.playlists where screen_id = '11111111-1111-4111-8111-111111111111')
+    or not exists (select 1 from public.campaigns where id = '55555555-5555-4555-8555-555555555556') then
+    raise exception 'Removing a screen kept its playlist or deleted a campaign';
+  end if;
+  delete from public.tenant_memberships where user_id = 'c0000000-0000-4000-8000-000000000004';
+end;
+$$;
+reset role;
+
+do $$
+begin
+  if not exists (select 1 from public.tenant_memberships where user_id = 'c0000000-0000-4000-8000-000000000004') then
+    raise exception 'Admin removed a member of another workspace';
+  end if;
+end;
+$$;
+
+-- A removed member loses access even with a session that is still valid.
+select set_config('request.jwt.claim.sub', 'c0000000-0000-4000-8000-000000000003', true);
+set local role authenticated;
+do $$
+begin
+  if exists (select 1 from public.campaigns) or exists (select 1 from public.screens) then
+    raise exception 'Removed member can still read the workspace';
+  end if;
+end;
+$$;
+
+reset role;
 rollback;

@@ -40,7 +40,7 @@ Run Next.js on the host for this path: the CLI's `127.0.0.1` URL would refer to 
 
 ## Production
 
-First follow [Supabase installation](installation.md) to create the database, private media bucket and first owner. Set the four variables from [.env.example](../.env.example). Use an HTTPS site origin such as `https://screens.example.org` and allow its `/accept-invite` URL in Supabase Auth.
+First follow [Supabase installation](installation.md) to create the database, private media bucket and first owner. Set the four variables from [.env.example](../.env.example). Use an HTTPS site origin such as `https://screens.example.org` and allow its `/accept-invite` and `/reset-password` URLs in Supabase Auth.
 
 The three `NEXT_PUBLIC_*` values are embedded at build time. Rebuild after changing any of them. Keep `SUPABASE_SERVICE_ROLE_KEY` server-side; it is required at runtime for paired devices and invitations. Run `npm run doctor` with the deployment configuration before going live.
 

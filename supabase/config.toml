@@ -26,7 +26,7 @@ file_size_limit = "250MiB"
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000/accept-invite"]
+additional_redirect_urls = ["http://localhost:3000/accept-invite", "http://localhost:3000/reset-password"]
 enable_signup = false
 
 [analytics]

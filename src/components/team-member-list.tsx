@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RemoveDialog } from "@/components/remove-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ManageableRole, StudioMember } from "@/lib/team-members";
 
@@ -44,7 +45,7 @@ export function TeamMemberList({ tenantId, initialMembers }: { tenantId: string;
         <div className="member-identity"><div><strong>{member.name}</strong>{member.isCurrentUser ? <span>You</span> : null}</div><small>{member.email}</small></div>
         <span className={`member-status member-status--${member.status}`}>{member.status === "active" ? "Active" : "Invitation sent"}</span>
         <div className="member-role-control">
-          {member.role === "owner" || member.isCurrentUser ? <><strong>{member.role}</strong><small>{roleDescription[member.role]}</small></> : <><Select value={member.role} disabled={savingId === member.id} onValueChange={(value) => changeRole(member.id, value as ManageableRole)}><SelectTrigger aria-label={`Role for ${member.name}`} className="member-role-select"><SelectValue /></SelectTrigger><SelectContent alignItemWithTrigger={false}><SelectItem value="admin">Admin</SelectItem><SelectItem value="editor">Editor</SelectItem><SelectItem value="viewer">Viewer</SelectItem></SelectContent></Select><small>{savingId === member.id ? "Saving…" : roleDescription[member.role]}</small></>}
+          {member.role === "owner" || member.isCurrentUser ? <><strong>{member.role}</strong><small>{roleDescription[member.role]}</small></> : <><Select value={member.role} disabled={savingId === member.id} onValueChange={(value) => changeRole(member.id, value as ManageableRole)}><SelectTrigger aria-label={`Role for ${member.name}`} className="member-role-select"><SelectValue /></SelectTrigger><SelectContent alignItemWithTrigger={false}><SelectItem value="admin">Admin</SelectItem><SelectItem value="editor">Editor</SelectItem><SelectItem value="viewer">Viewer</SelectItem></SelectContent></Select><small>{savingId === member.id ? "Saving…" : roleDescription[member.role]}</small><RemoveDialog label="Remove" ariaLabel={`Remove ${member.name}`} className="text-button" title={`Remove ${member.name}?`} description={`${member.email} loses access to this workspace right away. Their campaigns and uploads stay. You can invite them again later.`} url={`/api/members/${member.id}`} body={{ tenantId }} /></>}
         </div>
       </article>)}
     </div>
