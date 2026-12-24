@@ -5,9 +5,9 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # typescript-eslint does not support TypeScript 7.0.
+      # typescript-eslint does not support TypeScript 7 yet.
       - dependency-name: typescript
-        versions: ["7.0.x"]
+        versions: ["7.x"]
     groups:
       non-breaking:
         update-types: [minor, patch]
