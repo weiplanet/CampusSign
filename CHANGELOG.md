@@ -28,6 +28,7 @@ See [beta release notes](docs/releases/v0.1.0.md) for installation, upgrade and 
 ### Fixed
 
 - Invitation links open the password form. They were always reported as invalid or expired.
+- The sign-in page opens after an account is deleted or its session is ended elsewhere. The browser used to stop with a redirect error until the old session expired.
 - Newly invited people appear in the Users list without reloading the page.
 - Long notices shrink to fit the display instead of running off the top and bottom. The Studio preview does the same.
 - The display clock shows the display's local time and keeps running when the slide does not change.
