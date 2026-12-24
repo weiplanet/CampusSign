@@ -19,7 +19,7 @@ const copy = {
   },
 };
 
-/** For display only. Supabase checks the token itself when the password is saved. */
+/** For display only, until setPassword has Supabase verify the token. */
 function tokenEmail(token: string | null) {
   try {
     const payload = atob((token ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"));
@@ -62,7 +62,10 @@ export function SetPasswordForm({ kind }: { kind: keyof typeof copy }) {
     setSaving(true);
     setError("");
     // Always use the link's account, even if someone else is signed in on this browser.
-    const { error: sessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    // Verify the token whose email is shown first. Given a forged or expired one, setSession
+    // would fall back to the refresh token, which could belong to another account.
+    const { error: tokenError } = await supabase.auth.getUser(accessToken);
+    const { error: sessionError } = tokenError ? { error: tokenError } : await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
     if (sessionError) {
       setError(copy[kind].invalid);
       setSaving(false);
