@@ -14,6 +14,25 @@ export function screenStatusFromHeartbeat(lastSeenAt: string | null, now: Date =
   return elapsedSeconds <= SCREEN_OFFLINE_AFTER_SECONDS ? "online" : "offline";
 }
 
+type ScreenRow = Pick<Screen, "id" | "name" | "campus" | "location" | "orientation" | "timezone"> & {
+  tags: string[] | null;
+  last_seen_at: string | null;
+  /** Missing until the phone notices migration is applied. */
+  phone_slug?: string | null;
+};
+
+export function screenFromRow(row: ScreenRow): Screen {
+  const { id, name, campus, location, orientation, timezone } = row;
+  const phoneSlug = row.phone_slug ?? null;
+  return {
+    id, name, campus, location, orientation, timezone, phoneSlug,
+    tags: row.tags ?? [],
+    lastSeenAt: row.last_seen_at,
+    // A phone page has no player to go quiet: it is up whenever this app is.
+    status: phoneSlug ? "online" : screenStatusFromHeartbeat(row.last_seen_at),
+  };
+}
+
 /** Reads as the tail of "Online · ", so it starts lowercase. Empty when unpaired. */
 export function formatLastSeen(lastSeenAt: string | null, now: Date = new Date()): string {
   if (!lastSeenAt) return "";

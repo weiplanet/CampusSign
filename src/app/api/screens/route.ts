@@ -43,9 +43,10 @@ export async function POST(request: Request) {
     .select("id,name")
     .single();
 
+  if (error?.code === "23505") return NextResponse.json({ error: "That link name is already used. Choose a different one." }, { status: 409 });
   if (error) {
     console.error("Screen creation failed", { code: error.code, message: error.message });
-    return NextResponse.json({ error: "The screen could not be added. Check the details and try again." }, { status: 500 });
+    return NextResponse.json({ error: error.code === "PGRST204" ? "Apply the phone notices migration in Supabase before adding student phones." : "The screen could not be added. Check the details and try again." }, { status: 500 });
   }
 
   return NextResponse.json({ screen }, { status: 201 });

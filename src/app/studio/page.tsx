@@ -86,7 +86,7 @@ export default async function StudioPage() {
           <div className="panel-heading"><div><h2>Campus displays</h2></div><span>{onlineCount} of {screens.length} online</span></div>
           <div className="screen-list">
             {screens.map((screen) => (
-              <Link className="screen-row" href={`/player/${screen.id}`} key={screen.id}>
+              <Link className="screen-row" href={screen.phoneSlug ? `/s/${screen.phoneSlug}` : `/player/${screen.id}`} key={screen.id}>
                 <span className={`status-dot status-dot--${screen.status}`} aria-label={screen.status} />
                 <div><strong>{screen.name}</strong><small>{screen.campus} · {screen.location}{screen.status === "online" ? "" : ` · ${screenStatusLabel(screen.status)}`}</small></div>
                 <span className="screen-tag">{screen.tags[0]}</span><AppIcon icon={ArrowUpRight01Icon} size={14} />

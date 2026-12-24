@@ -2,7 +2,7 @@ import "server-only";
 import type { CampaignContent, SupportedLanguageCode } from "@/lib/campaign-content";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
-import { screenStatusFromHeartbeat } from "@/lib/screen-status";
+import { screenFromRow } from "@/lib/screen-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type AppRole = "owner" | "admin" | "editor" | "viewer";
@@ -112,10 +112,10 @@ export async function getStudioScreens(tenantId: string) {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { screens: (await getDemo()).screens, error: null };
 
-  const { data, error } = await supabase.from("screens").select("id,name,campus,location,tags,orientation,timezone,last_seen_at").eq("tenant_id", tenantId).order("campus").order("name");
+  const { data, error } = await supabase.from("screens").select("*").eq("tenant_id", tenantId).order("campus").order("name");
   if (error) return { screens: [] as Screen[], error: error.message };
   return {
-    screens: (data ?? []).map(({ last_seen_at, ...screen }) => ({ ...screen, tags: screen.tags ?? [], lastSeenAt: last_seen_at, status: screenStatusFromHeartbeat(last_seen_at) })) as Screen[],
+    screens: (data ?? []).map(screenFromRow),
     error: null,
   };
 }

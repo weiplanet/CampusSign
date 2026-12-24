@@ -29,6 +29,7 @@ export function EditScreenDialog({ screen, tenantId, workspaceTimezone }: EditSc
   const [open, setOpen] = useState(false);
   const [orientation, setOrientation] = useState(screen.orientation);
   const [error, setError] = useState<string | null>(null);
+  const phones = screen.phoneSlug !== null;
   const [isSaving, setIsSaving] = useState(false);
 
   async function updateScreen(event: FormEvent<HTMLFormElement>) {
@@ -46,9 +47,9 @@ export function EditScreenDialog({ screen, tenantId, workspaceTimezone }: EditSc
           screenId: screen.id,
           name: form.get("name"),
           campus: form.get("campus"),
-          location: form.get("location"),
-          orientation,
-          tags: String(form.get("tags") ?? "").split(","),
+          ...(phones
+            ? { location: screen.location, orientation: screen.orientation, tags: screen.tags }
+            : { location: form.get("location"), orientation, tags: String(form.get("tags") ?? "").split(",") }),
           timezone: form.get("timezone"),
         }),
       });
@@ -76,7 +77,7 @@ export function EditScreenDialog({ screen, tenantId, workspaceTimezone }: EditSc
         <DialogHeader className="add-screen-heading">
           
           <DialogTitle>Edit screen details</DialogTitle>
-          <DialogDescription>Update the name, placement, orientation, and targeting tags for this screen.</DialogDescription>
+          <DialogDescription>{phones ? "Update the name and school shown on this phone page. Its link stays the same." : "Update the name, placement, orientation, and targeting tags for this screen."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={updateScreen}>
           <FieldGroup className="add-screen-fields">
@@ -89,12 +90,12 @@ export function EditScreenDialog({ screen, tenantId, workspaceTimezone }: EditSc
                 <FieldLabel htmlFor={`screen-campus-${screen.id}`}>Campus</FieldLabel>
                 <Input id={`screen-campus-${screen.id}`} name="campus" defaultValue={screen.campus} minLength={2} maxLength={100} required />
               </Field>
-              <Field>
+              {phones ? null : <Field>
                 <FieldLabel htmlFor={`screen-location-${screen.id}`}>Location</FieldLabel>
                 <Input id={`screen-location-${screen.id}`} name="location" defaultValue={screen.location} maxLength={120} />
-              </Field>
+              </Field>}
             </div>
-            <Field>
+            {phones ? null : <><Field>
               <FieldLabel htmlFor={`screen-orientation-${screen.id}`}>Orientation</FieldLabel>
               <Select value={orientation} onValueChange={(value) => setOrientation(value as Screen["orientation"])}>
                 <SelectTrigger id={`screen-orientation-${screen.id}`} className="add-screen-select"><SelectValue /></SelectTrigger>
@@ -108,7 +109,7 @@ export function EditScreenDialog({ screen, tenantId, workspaceTimezone }: EditSc
               <FieldLabel htmlFor={`screen-tags-${screen.id}`}>Tags</FieldLabel>
               <Input id={`screen-tags-${screen.id}`} name="tags" defaultValue={screen.tags.join(", ")} />
               <FieldDescription>Separate tags with commas. Use up to 10.</FieldDescription>
-            </Field>
+            </Field></>}
             <Field>
               <FieldLabel htmlFor={`screen-timezone-${screen.id}`}>Local timezone</FieldLabel>
               <Input id={`screen-timezone-${screen.id}`} name="timezone" list="screen-timezone-options" defaultValue={screen.timezone ?? ""} placeholder={workspaceTimezone} maxLength={60} />

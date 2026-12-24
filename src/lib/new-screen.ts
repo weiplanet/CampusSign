@@ -1,3 +1,5 @@
+import { validPhoneSlug } from "./phone-notices.ts";
+
 export type NewScreenInput = {
   name: string;
   campus: string;
@@ -6,6 +8,8 @@ export type NewScreenInput = {
   orientation: "landscape" | "portrait";
   /** Null means the screen follows the workspace timezone. */
   timezone: string | null;
+  /** Only for a phone page. */
+  phone_slug?: string;
 };
 
 export function isSupportedTimeZone(value: string) {
@@ -63,5 +67,10 @@ export function parseNewScreenInput(value: unknown): ParseResult {
   if (timezone && (timezone.length > 60 || !isSupportedTimeZone(timezone))) {
     return { data: null, error: "Enter a timezone such as America/Toronto, or leave it blank to follow the workspace." };
   }
-  return { data: { name, campus, location, tags, orientation, timezone: timezone || null }, error: null };
+  const data = { name, campus, location, tags, orientation, timezone: timezone || null } as const;
+  if (input.phoneSlug === undefined) return { data, error: null };
+  if (!validPhoneSlug(input.phoneSlug)) {
+    return { data: null, error: "Use 3 to 40 lowercase letters, numbers or hyphens for the link name." };
+  }
+  return { data: { ...data, phone_slug: input.phoneSlug }, error: null };
 }

@@ -22,4 +22,7 @@ assert.equal(player.status, 401, "An unpaired visitor must not receive the scree
 const media = await fetch(`${baseUrl}/api/player/${seededScreenId}/media`);
 assert.equal(media.status, 401, "An unpaired visitor must not access player media.");
 
+const phonePage = await fetch(`${baseUrl}/s/no-such-school`);
+assert.equal(phonePage.status, 404, "An unknown phone page link must not load.");
+
 console.log(`Smoke check passed for ${baseUrl}`);

@@ -12,6 +12,7 @@ const previewScreen: Screen = {
   status: "unpaired",
   lastSeenAt: null,
   timezone: null,
+  phoneSlug: null,
 };
 
 export function buildCampaignPreviewPayload(input: {

@@ -6,12 +6,12 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
 import { CampaignCopyBlocks } from "@/components/campaign-copy-blocks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScreenTargets } from "@/components/screen-targets";
 import { CampaignSlidePreview } from "@/components/campaign-slide-preview";
 import { createDraftCampaignContent, type CampaignContent, type SupportedLanguageCode } from "@/lib/campaign-content";
 import { urgencyLabel } from "@/lib/campaign-display";
 import { toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
-import { screenStatusLabel } from "@/lib/screen-status";
 
 type CampaignComposerProps = {
   tenantId: string;
@@ -87,7 +87,7 @@ export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageC
       <CampaignSlidePreview content={content} targetScreens={screens.filter((screen) => selectedScreenIds.includes(screen.id))} />
       <aside className="target-card" aria-labelledby="target-title">
         <h2 id="target-title">{screens.length} screen{screens.length === 1 ? "" : "s"} across {campusCount} campus{campusCount === 1 ? "" : "es"}</h2><p>Choose the displays this announcement should reach.</p>
-        <div className="resolved-targets"><strong>{selectedScreenIds.length === 1 ? "1 screen selected" : `${selectedScreenIds.length} screens selected`}</strong>{screens.map((screen) => <label className="target-option" key={screen.id}><input type="checkbox" checked={selectedScreenIds.includes(screen.id)} onChange={() => toggleScreen(screen.id)} /><p><b>{screen.name}</b><small>{screen.campus} · {screen.tags.join(", ")}</small><small className="target-status"><span className={`status-dot status-dot--${screen.status}`} aria-hidden="true" />{screenStatusLabel(screen.status)}</small></p></label>)}</div>
+        <ScreenTargets screens={screens} selectedIds={selectedScreenIds} onToggle={toggleScreen} />
       </aside>
       </div>
     </div>

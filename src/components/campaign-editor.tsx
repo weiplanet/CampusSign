@@ -7,6 +7,7 @@ import { ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon } from "@hugeicon
 import { AppIcon } from "@/components/app-icon";
 import { CampaignCopyBlocks } from "@/components/campaign-copy-blocks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScreenTargets } from "@/components/screen-targets";
 import { CampaignSlidePreview } from "@/components/campaign-slide-preview";
 import type { CampaignContent } from "@/lib/campaign-content";
 import { urgencyLabel } from "@/lib/campaign-display";
@@ -28,6 +29,8 @@ export function CampaignEditor({ campaignId, initialContent, initialScreenIds, s
   const router = useRouter();
   const [content, setContent] = useState(initialContent);
   const [selectedScreenIds, setSelectedScreenIds] = useState(initialScreenIds);
+  const firstScreen = screens.find((screen) => screen.id === selectedScreenIds[0]);
+  const phonesOnly = screens.every((screen) => screen.phoneSlug || !selectedScreenIds.includes(screen.id));
   // Only the saved targets can be reaching anyone; an unsaved tick is not live yet.
   const darkTargets = screens.filter((screen) => initialScreenIds.includes(screen.id) && screen.status !== "online").length;
   const reachNote = status === "published" && initialScreenIds.length
@@ -134,7 +137,7 @@ export function CampaignEditor({ campaignId, initialContent, initialScreenIds, s
         {endedWarning ? <div className="generation-error" role="alert"><strong>This notice has already ended</strong><span>{status === "published" ? "Republishing takes it off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or publish it anyway."}</span></div> : null}
         {success === "ended" && status === "published" ? <div className="publish-success" role="status"><strong>Changes published</strong><span>The end time has passed, so no screen will show this notice.</span></div> : null}
         {success === "draft" ? <div className="publish-success" role="status"><strong>Draft saved</strong><span>Your changes remain unpublished.</span></div> : null}
-        {success === "published" && status === "published" ? <div className="publish-success" role="status"><strong>Changes published</strong><span>Targeted players will refresh within five seconds.</span>{selectedScreenIds[0] ? <Link href={`/player/${selectedScreenIds[0]}`} target="_blank">Open player <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
+        {success === "published" && status === "published" ? <div className="publish-success" role="status"><strong>Changes published</strong><span>{phonesOnly ? "Students see it the next time they open the phone page." : "Targeted players will refresh within five seconds."}</span>{firstScreen ? <Link href={firstScreen.phoneSlug ? `/s/${firstScreen.phoneSlug}` : `/player/${firstScreen.id}`} target="_blank">{firstScreen.phoneSlug ? "Open phone page" : "Open player"} <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
 
         <div className="review-actions"><Link className="button button--secondary" href="/studio/campaigns"><AppIcon icon={ArrowLeft01Icon} size={15} />Campaigns</Link><div><span>{stateLabel} campaign</span>{status !== "published" && canEdit ? <button className="button button--secondary async-action" type="button" disabled={isPending} onClick={saveDraft}>{isPending ? <><i className="spinner" /> Saving…</> : "Save draft"}</button> : null}<button className="button button--primary async-action" type="button" disabled={!canPublish || !selectedScreenIds.length || isPending} onClick={publishChanges}>{isPending ? <><i className="spinner" /> Working…</> : endedWarning ? <>Publish anyway <AppIcon icon={ArrowRight01Icon} size={15} /></> : status === "published" ? <>Save & republish <AppIcon icon={ArrowRight01Icon} size={15} /></> : <>Approve & publish <AppIcon icon={ArrowRight01Icon} size={15} /></>}</button></div></div>
       </section>
@@ -145,7 +148,7 @@ export function CampaignEditor({ campaignId, initialContent, initialScreenIds, s
         <h2>Where this runs</h2>
         {reachNote ? <p className="campaign-reach campaign-reach--block">{reachNote}</p> : null}
         <dl><div><dt>Status</dt><dd>{stateLabel}</dd></div><div><dt>Languages</dt><dd>{content.copyBlocks.length}</dd></div><div><dt>Timezone</dt><dd>{content.timezone}</dd></div></dl>
-        <div className="resolved-targets"><strong>{selectedScreenIds.length === 1 ? "1 screen selected" : `${selectedScreenIds.length} screens selected`}</strong>{screens.map((screen) => <label className="target-option" key={screen.id}><input type="checkbox" disabled={!canEdit} checked={selectedScreenIds.includes(screen.id)} onChange={() => toggleScreen(screen.id)} /><span className={`status-dot status-dot--${screen.status}`} /><p><b>{screen.name}</b><small>{screen.campus} · {screen.tags.join(", ")}</small></p></label>)}</div>
+        <ScreenTargets screens={screens} selectedIds={selectedScreenIds} disabled={!canEdit} onToggle={toggleScreen} />
       </aside>
       </div>
     </div>
