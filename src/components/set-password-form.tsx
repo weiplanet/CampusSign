@@ -19,6 +19,17 @@ const copy = {
   },
 };
 
+/** For display only. Supabase checks the token itself when the password is saved. */
+function tokenEmail(token: string | null) {
+  try {
+    const payload = atob((token ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"));
+    const { email } = JSON.parse(new TextDecoder().decode(Uint8Array.from(payload, (char) => char.charCodeAt(0))));
+    return typeof email === "string" && email ? email : null;
+  } catch {
+    return null;
+  }
+}
+
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
@@ -34,7 +45,9 @@ export function SetPasswordForm({ kind }: { kind: keyof typeof copy }) {
   const link = new URLSearchParams(hash?.slice(1));
   const accessToken = link.get("access_token");
   const refreshToken = link.get("refresh_token");
-  const ready = Boolean(supabase && accessToken && refreshToken);
+  // Shown so nobody sets a password on someone else's account by following a forwarded link.
+  const email = tokenEmail(accessToken);
+  const ready = Boolean(supabase && email && refreshToken);
   const linkError = !supabase ? copy[kind].demo : hash !== null && !ready ? copy[kind].invalid : "";
 
   async function setPassword(event: FormEvent<HTMLFormElement>) {
@@ -67,6 +80,7 @@ export function SetPasswordForm({ kind }: { kind: keyof typeof copy }) {
   }
 
   return <form className="auth-form" onSubmit={setPassword}>
+    {ready ? <p className="muted wrap-anywhere">Setting the password for <strong>{email}</strong>. If this is not your account, close this page.</p> : null}
     <label>New password<input name="password" type="password" minLength={8} maxLength={72} autoComplete="new-password" required disabled={!ready || saving} placeholder="At least 8 characters" /></label>
     <label>Confirm password<input name="passwordConfirmation" type="password" minLength={8} maxLength={72} autoComplete="new-password" required disabled={!ready || saving} placeholder="Repeat your password" /></label>
     {error || linkError ? <p className="form-error" role="alert">{error || linkError}</p> : null}

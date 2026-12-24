@@ -37,11 +37,9 @@ export async function requestPasswordReset(formData: FormData) {
   // lets people ask on one device and open the email on another.
   const supabase = createClient(url, anonKey, { auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false } });
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl}/reset-password` });
-  if (error) {
-    console.error("Password reset email failed", { code: error.code, status: error.status });
-    // Only real accounts hit the per-address limit, so saying so would reveal them.
-    if (error.status !== 429) redirect("/forgot-password?error=1");
-  }
+  // Rate limits and mail failures only happen for real accounts, so showing them would
+  // reveal who has one. Log them and always give the same answer.
+  if (error) console.error("Password reset email failed", { code: error.code, status: error.status });
   redirect("/forgot-password?sent=1");
 }
 
