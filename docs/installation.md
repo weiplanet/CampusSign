@@ -10,10 +10,11 @@ Apply only missing migrations in filename order. Do not rerun the baseline or se
 
 | Most recent migration installed | Next step |
 | --- | --- |
-| Initial schema | Apply [workspace settings](../supabase/migrations/202612170001_workspace_settings.sql), then both migrations below |
-| Workspace settings | Apply [screen pairing](../supabase/migrations/202612170002_screen_pairing.sql) and [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql) |
-| Screen pairing | Run only [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql) in the Supabase SQL Editor. Existing devices stay paired. |
-| Media permissions | No additional beta SQL is needed. |
+| Initial schema | Apply [workspace settings](../supabase/migrations/202612170001_workspace_settings.sql), then the migrations below in order |
+| Workspace settings | Apply [screen pairing](../supabase/migrations/202612170002_screen_pairing.sql) and [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then [member removal](../supabase/migrations/202612240001_member_removal.sql) |
+| Screen pairing | Run [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then [member removal](../supabase/migrations/202612240001_member_removal.sql), in the Supabase SQL Editor. Existing devices stay paired. |
+| Media permissions | Run [member removal](../supabase/migrations/202612240001_member_removal.sql). |
+| Member removal | No additional beta SQL is needed. |
 
 The media permissions migration protects approved files from direct edits. Custom clients must upload a new asset for replacements and use `create_document_asset` for PDFs. The migration does not rewrite existing media, campaigns or schedules.
 
@@ -28,9 +29,9 @@ The media permissions migration protects approved files from direct edits. Custo
 | Upload media | Yes | Yes | Yes | No |
 | Delete unused media | Yes | Yes | No | No |
 | Approve/publish campaigns and schedule media | Yes | Yes | No | No |
-| Add or edit screens | Yes | Yes | No | No |
+| Add, edit or remove screens | Yes | Yes | No | No |
 | Pair and disconnect displays | Yes | Yes | No | No |
-| Manage members and roles | Yes | Yes | No | No |
+| Invite and remove members, change roles | Yes | Yes | No | No |
 | Change workspace settings | Yes | Yes | No | No |
 
 The owner role is protected. Owners and admins can assign admin, editor, or viewer access, but invitations initially support editor and viewer roles.
@@ -48,8 +49,8 @@ This guide uses the Supabase dashboard SQL editor. Start from a fresh clone of [
 ### 1. Create the database
 
 1. Create a Supabase Cloud project.
-2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612170003_media_approval_boundaries.sql`.
-3. Add `http://localhost:3000/accept-invite` and the deployed equivalent to the Supabase Auth allowed redirect URLs.
+2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612240001_member_removal.sql`.
+3. Add `http://localhost:3000/accept-invite`, `http://localhost:3000/reset-password` and the deployed equivalents to the Supabase Auth allowed redirect URLs.
 4. Disable new public sign-ups in Supabase Auth for an invitation-only installation. Add the initial owner from the dashboard as described below.
 
 ### 2. Confirm the Storage bucket
@@ -156,7 +157,7 @@ If the code expires, choose **Get a new code** on the TV. After five failed atte
 
 See [deployment instructions](deployment.md#production) for Compose, Node.js and Vercel.
 
-Use a Node.js host with HTTPS. Set the same variables in the host environment **before building**, with `NEXT_PUBLIC_SITE_URL` set to your deployed origin. Add that origin's `/accept-invite` URL in Supabase Auth. Run `npm ci`, `npm run build`, then `npm start`. The build downloads Inter from Google Fonts. Rebuild after changing any `NEXT_PUBLIC_` setting.
+Use a Node.js host with HTTPS. Set the same variables in the host environment **before building**, with `NEXT_PUBLIC_SITE_URL` set to your deployed origin. Add that origin's `/accept-invite` and `/reset-password` URLs in Supabase Auth. Run `npm ci`, `npm run build`, then `npm start`. The build downloads Inter from Google Fonts. Rebuild after changing any `NEXT_PUBLIC_` setting.
 
 In a fresh browser profile, check that `/studio` redirects to sign-in and a direct player URL leads to pairing, then pair a test screen.
 
@@ -198,13 +199,15 @@ To verify tenant isolation, run `supabase/tests/rls.sql` in the Supabase SQL edi
 | --- | --- |
 | `/sign-in` | Invited-user sign-in or local demo entry |
 | `/accept-invite` | Invited-user password setup |
+| `/forgot-password` | Request a password reset email |
+| `/reset-password` | Choose a new password from the emailed link |
 | `/studio` | Workspace overview and recent broadcast activity |
 | `/studio/campaigns` | Campaign ledger and media library |
 | `/studio/campaigns/new` | Manual multilingual announcement composer |
 | `/studio/campaigns/[campaignId]` | Edit and republish an existing text campaign |
 | `/studio/screens` | Screen directory and rotation summaries |
 | `/studio/screens/[screenId]` | Inspect and reorder a screen's assigned content |
-| `/studio/users` | Invite members and manage roles |
+| `/studio/users` | Invite and remove members, and manage roles |
 | `/studio/settings` | Change workspace branding and defaults as an owner or admin |
 | `/studio/workspaces` | Choose from the signed-in account's memberships |
 | `/player/[screenId]` | Full-screen display player |

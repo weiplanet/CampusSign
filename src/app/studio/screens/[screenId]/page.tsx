@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft01Icon, ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
 import { rotationKindLabel } from "@/lib/campaign-display";
+import { RemoveDialog } from "@/components/remove-dialog";
 import { RotationItemList } from "@/components/rotation-item-list";
 import { StudioShell } from "@/components/studio-shell";
 import { ScreenDevice } from "@/components/screen-device";
@@ -34,7 +35,7 @@ export default async function ScreenRotationPage({ params }: { params: Promise<{
     <StudioShell active="screens" readOnly={readOnly} canManageUsers={access.role === "owner" || access.role === "admin"}>
       <header className="rotation-page-header">
         <div><Link className="back-link" href="/studio/screens"><AppIcon icon={ArrowLeft01Icon} size={14} />Screens</Link><h1>{screen?.name ?? "Screen unavailable"}</h1><p>{screen ? `${screen.campus} · ${screen.location} · ${screen.orientation === "portrait" ? "Portrait" : "Landscape"}` : error}</p>{screen ? <p className="screen-heartbeat"><strong>{screenStatusLabel(screen.status)}</strong>{formatLastSeen(screen.lastSeenAt) ? ` · ${formatLastSeen(screen.lastSeenAt)}` : ""}</p> : null}</div>
-        {screen ? <div className="rotation-header-actions">{readOnly ? null : <Link className="button button--secondary" href="/studio/campaigns/new">Add announcement</Link>}<Link className="button button--primary" href={`/player/${screen.id}`} target="_blank">Preview screen <AppIcon icon={ArrowUpRight01Icon} size={15} /></Link></div> : null}
+        {screen ? <div className="rotation-header-actions">{access.configured && access.canManage ? <RemoveDialog label="Remove screen" className="button button--secondary" title={`Remove ${screen.name}?`} description="Its display is disconnected and its running order is deleted. This cannot be undone. Campaigns stay in Studio, but any that only play here will no longer show anywhere." url="/api/screens" body={{ tenantId, screenId: screen.id }} redirectTo="/studio/screens" /> : null}{readOnly ? null : <Link className="button button--secondary" href="/studio/campaigns/new">Add announcement</Link>}<Link className="button button--primary" href={`/player/${screen.id}`} target="_blank">Preview screen <AppIcon icon={ArrowUpRight01Icon} size={15} /></Link></div> : null}
       </header>
 
       {device && (device.error || (!process.env.SUPABASE_SERVICE_ROLE_KEY && !device.data) ?

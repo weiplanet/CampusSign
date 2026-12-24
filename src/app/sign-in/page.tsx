@@ -69,6 +69,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
               <AppIcon icon={ArrowRight01Icon} size={16} />
             </button>
           </form>
+          {!demoMode && <p className="form-footnote"><Link href="/forgot-password">Forgot your password?</Link></p>}
           {!demoMode && <p className="form-footnote">Access is invitation-only for this pilot.</p>}
         </div>
       </section>

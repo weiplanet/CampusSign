@@ -21,7 +21,7 @@ export default async function UsersPage() {
     {error ? <div className="campaign-load-error" role="alert"><strong>Users unavailable</strong><p>{error}</p></div> : <>
       {!invitesConfigured ? <div className="notice notice--demo"><strong>Invitations are not available yet</strong><span>Your workspace owner needs to finish setup before new people can be invited. You can still change the roles of existing members.</span></div> : null}
       {members.length ? <section className="management-summary" aria-label="User summary"><div><strong>{members.length}</strong><span>Total members</span></div><div><strong>{elevatedCount}</strong><span>Owners and admins</span></div><div><strong>{pendingCount}</strong><span>Pending invitations</span></div></section> : null}
-      <TeamMemberList tenantId={tenantId} initialMembers={members} />
+      <TeamMemberList key={members.map((member) => member.id).join()} tenantId={tenantId} initialMembers={members} />
     </>}
   </StudioShell>;
 }

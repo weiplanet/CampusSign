@@ -14,6 +14,8 @@ See [beta release notes](docs/releases/v0.1.0.md) for installation, upgrade and 
 
 - Media cleanup: see campaign usage and estimated storage, filter unused files and confirm bulk deletion as an owner or admin.
 - Take down, delete and duplicate announcements. Media campaigns can be taken down and deleted. Taking down and deleting need owner or admin access.
+- Remove members and screens as an owner or admin. Removing members needs the [member removal migration](supabase/migrations/202612240001_member_removal.sql).
+- Reset a forgotten password by email. Existing installations must allow `/reset-password` as a redirect URL in Supabase Auth.
 - Public home page with links to Studio, Screens and the Library.
 - A local demo quick start, Supabase installation guide, community policies and automated pull request checks.
 
@@ -24,6 +26,8 @@ See [beta release notes](docs/releases/v0.1.0.md) for installation, upgrade and 
 
 ### Fixed
 
+- Invitation links open the password form. They were always reported as invalid or expired.
+- Newly invited people appear in the Users list without reloading the page.
 - Long notices shrink to fit the display instead of running off the top and bottom. The Studio preview does the same.
 - The display clock shows the display's local time and keeps running when the slide does not change.
 - Arabic copy reads right to left, and each slide carries its language so Chinese and Japanese use the right character shapes.
