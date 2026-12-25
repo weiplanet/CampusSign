@@ -1,3 +1,4 @@
+import { ScreenGroupButtons } from "@/components/screen-group-buttons";
 import type { Screen } from "@/lib/demo-data";
 import { screenStatusLabel } from "@/lib/screen-status";
 
@@ -6,11 +7,13 @@ type ScreenTargetsProps = {
   selectedIds: string[];
   disabled?: boolean;
   onToggle: (screenId: string) => void;
+  onChange: (screenIds: string[]) => void;
 };
 
-export function ScreenTargets({ screens, selectedIds, disabled, onToggle }: ScreenTargetsProps) {
+export function ScreenTargets({ screens, selectedIds, disabled, onToggle, onChange }: ScreenTargetsProps) {
   return <div className="resolved-targets">
     <strong>{selectedIds.length === 1 ? "1 screen selected" : `${selectedIds.length} screens selected`}</strong>
+    <ScreenGroupButtons screens={screens} selectedIds={selectedIds} disabled={disabled} onChange={onChange} />
     {screens.map((screen) => <label className="target-option" key={screen.id}>
       <input type="checkbox" disabled={disabled} checked={selectedIds.includes(screen.id)} onChange={() => onToggle(screen.id)} />
       <p>

@@ -108,7 +108,7 @@ export function EditScreenDialog({ screen, tenantId, workspaceTimezone }: EditSc
             <Field>
               <FieldLabel htmlFor={`screen-tags-${screen.id}`}>Tags</FieldLabel>
               <Input id={`screen-tags-${screen.id}`} name="tags" defaultValue={screen.tags.join(", ")} />
-              <FieldDescription>Separate tags with commas. Use up to 10.</FieldDescription>
+              <FieldDescription>Separate tags with commas. Use up to 10. Screens that share a tag can be chosen together.</FieldDescription>
             </Field></>}
             <Field>
               <FieldLabel htmlFor={`screen-timezone-${screen.id}`}>Local timezone</FieldLabel>
