@@ -13,11 +13,12 @@ Apply only missing migrations in filename order. Do not rerun the baseline or se
 | Initial schema | Apply [workspace settings](../supabase/migrations/202612170001_workspace_settings.sql), then the migrations below in order |
 | Workspace settings | Apply [screen pairing](../supabase/migrations/202612170002_screen_pairing.sql) and [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then the migrations below in order |
 | Screen pairing | Run [media permissions](../supabase/migrations/202612170003_media_approval_boundaries.sql), then the migrations below in order, in the Supabase SQL Editor. Existing devices stay paired. |
-| Media permissions | Run [member removal](../supabase/migrations/202612240001_member_removal.sql), then [phone notices](../supabase/migrations/202612240002_phone_notices.sql), [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql) and [phone media](../supabase/migrations/202612240004_phone_media.sql). |
-| Member removal | Run [phone notices](../supabase/migrations/202612240002_phone_notices.sql), [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql) and [phone media](../supabase/migrations/202612240004_phone_media.sql). |
-| Phone notices | Run [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql), then [phone media](../supabase/migrations/202612240004_phone_media.sql). |
-| Reserved phone links | Run [phone media](../supabase/migrations/202612240004_phone_media.sql) before deploying the matching app version. |
-| Phone media | No additional beta SQL is needed. |
+| Media permissions | Run [member removal](../supabase/migrations/202612240001_member_removal.sql), then [phone notices](../supabase/migrations/202612240002_phone_notices.sql), [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql), [phone media](../supabase/migrations/202612240004_phone_media.sql) and [notice templates](../supabase/migrations/202612240005_notice_templates.sql). |
+| Member removal | Run [phone notices](../supabase/migrations/202612240002_phone_notices.sql), [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql), [phone media](../supabase/migrations/202612240004_phone_media.sql) and [notice templates](../supabase/migrations/202612240005_notice_templates.sql). |
+| Phone notices | Run [reserved phone links](../supabase/migrations/202612240003_reserve_phone_links.sql), then [phone media](../supabase/migrations/202612240004_phone_media.sql) and [notice templates](../supabase/migrations/202612240005_notice_templates.sql). |
+| Reserved phone links | Run [phone media](../supabase/migrations/202612240004_phone_media.sql), then [notice templates](../supabase/migrations/202612240005_notice_templates.sql), before deploying the matching app version. |
+| Phone media | Run [notice templates](../supabase/migrations/202612240005_notice_templates.sql) before deploying the matching app version. |
+| Notice templates | No additional beta SQL is needed. |
 
 The media permissions migration protects approved files from direct edits. Custom clients must upload a new asset for replacements and use `create_document_asset` for PDFs. The migration does not rewrite existing media, campaigns or schedules.
 
@@ -29,6 +30,8 @@ The media permissions migration protects approved files from direct edits. Custo
 | --- | :---: | :---: | :---: | :---: |
 | View Studio, campaigns, screens, and players | Yes | Yes | Yes | Yes |
 | Write and edit announcement drafts | Yes | Yes | Yes | No |
+| Save announcements as templates and use them | Yes | Yes | Yes | No |
+| Delete templates | Yes | Yes | No | No |
 | Upload media | Yes | Yes | Yes | No |
 | Delete unused media | Yes | Yes | No | No |
 | Approve/publish campaigns and schedule media | Yes | Yes | No | No |
@@ -52,7 +55,7 @@ This guide uses the Supabase dashboard SQL editor. Start from a fresh clone of [
 ### 1. Create the database
 
 1. Create a Supabase Cloud project.
-2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612240004_phone_media.sql`.
+2. Open **SQL Editor** and run each file in [supabase/migrations](../supabase/migrations) once, in filename order, from `202607210001_initial_schema.sql` through `202612240005_notice_templates.sql`.
 3. Add `http://localhost:3000/accept-invite`, `http://localhost:3000/reset-password` and the deployed equivalents to the Supabase Auth allowed redirect URLs.
 4. Disable new public sign-ups in Supabase Auth for an invitation-only installation. Add the initial owner from the dashboard as described below.
 
@@ -146,6 +149,10 @@ npm run dev
 Open [the home page](http://localhost:3000) and choose **Sign in**. Use the owner account from step 3. If you belong to more than one workspace, choose one and use **Switch workspace** in the sidebar to change it later.
 
 In **Settings**, owners and admins can change the organization name, upload or remove a Studio logo (PNG, JPEG or WebP up to 2 MB), and set a timezone and default announcement language. The browser converts the logo to a small WebP thumbnail. New schedules inherit the workspace timezone; existing campaign times and explicit screen timezone overrides are preserved.
+
+### Reuse announcement wording
+
+Choose **Save as template** while writing or editing an announcement. A template keeps the wording in every language, the priority and the display time, but not the dates or screens. To use one, choose **Create announcement** and pick it under **Start from a template**. It fills in the form, and the draft still needs an owner or admin to publish it. To change a template, save the new wording under another name, then have an owner or admin delete the old one.
 
 ### Share notices with phones
 

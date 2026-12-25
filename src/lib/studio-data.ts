@@ -2,6 +2,7 @@ import "server-only";
 import type { CampaignContent, SupportedLanguageCode } from "@/lib/campaign-content";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
+import { parseNoticeTemplate, type NoticeTemplate } from "@/lib/notice-templates";
 import { screenFromRow } from "@/lib/screen-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -106,6 +107,26 @@ export async function getStudioCampaigns(tenantId: string, limit = 8) {
   });
 
   return { campaigns, error: null };
+}
+
+export async function getNoticeTemplates(tenantId: string): Promise<{ templates: NoticeTemplate[]; error: string | null }> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { templates: (await getDemo()).templates, error: null };
+
+  const { data, error } = await supabase.from("notice_templates").select("id,name,urgency,display_duration_seconds,copy_blocks").eq("tenant_id", tenantId).order("name");
+  if (error) {
+    console.error("Notice templates failed to load", { code: error.code, message: error.message });
+    return { templates: [], error: error.code === "PGRST205" ? "Apply the notice templates migration in Supabase to use templates." : "Refresh the page to try again." };
+  }
+  const templates = data.flatMap((row) => {
+    try {
+      return [{ ...parseNoticeTemplate({ name: row.name, urgency: row.urgency, displayDurationSeconds: row.display_duration_seconds, copyBlocks: row.copy_blocks }), id: row.id as string }];
+    } catch (issue) {
+      console.error("Notice template skipped", { id: row.id, message: issue instanceof Error ? issue.message : String(issue) });
+      return [];
+    }
+  });
+  return { templates, error: null };
 }
 
 export async function getStudioScreens(tenantId: string) {

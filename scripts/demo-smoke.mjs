@@ -76,6 +76,21 @@ assert.ok(!(await playing()).includes(campaignId), "A campaign that was taken do
 await request(`${campaign}/take-down`, "POST", undefined, 409);
 await request(publish, "PATCH", draft);
 assert.ok((await playing()).includes(campaignId));
+// Templates are saved from an announcement, offered in the composer and private to this browser.
+const composer = async () => (await fetch(`${base}/studio/campaigns/new`, { headers: { cookie } })).text();
+const tenantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const template = { name: "Garden wording", urgency: "normal", displayDurationSeconds: 10, copyBlocks: content.copyBlocks };
+const { templateId } = await request("/api/templates", "POST", { tenantId, template });
+await request("/api/templates", "POST", { tenantId, template }, 409);
+await request("/api/templates", "POST", { tenantId, template: { ...template, name: " " } }, 400);
+assert.match(await composer(), /Garden wording/);
+await request("/api/templates", "DELETE", { tenantId, templateId });
+await request("/api/templates", "DELETE", { tenantId, templateId }, 404);
+await request("/api/templates", "DELETE", { tenantId, templateId: "ef000000-0000-4000-8000-000000000001" });
+const afterDeleting = await composer();
+assert.doesNotMatch(afterDeleting, /Garden wording|School closed/);
+assert.match(afterDeleting, /Club meeting/);
+
 // A notice reaches one school's phones, without a TV, only when that screen is chosen.
 const cedarPhones = "77777777-7777-4777-8777-777777777777";
 const phones = async (school, language = "en") => (await fetch(`${base}/s/${school}`, { headers: { cookie, "Accept-Language": language } })).text();

@@ -351,6 +351,17 @@ input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0
 .management-panel { overflow: hidden; }.campaign-list--large { padding: 8px 16px 15px; }.campaign-list--large .campaign-row { padding-block: 17px; }.campaign-list--large .campaign-copy strong { font-size: 14px; }
 .campaign-title-field { display: grid; gap: 7px; margin-top: 22px; color: var(--ink-2); font-size: 13px; font-weight: 700; }.campaign-title-field input { font-family: var(--display); font-size: 20px; }
 /* Composer: the slide as the wall will carry it */
+.template-picker { margin-top: 22px; }
+.template-picker h3 { margin: 0 0 8px; color: var(--ink-2); font-size: 13px; font-weight: 700; }
+.template-picker ul { max-height: 230px; margin: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 0; list-style: none; }
+.template-picker li { display: flex; align-items: center; gap: 8px; padding-right: 6px; }
+.template-picker li + li { border-top: 1px solid var(--line); }
+.template-picker li > button:first-child { display: grid; flex: 1; gap: 3px; min-width: 0; border: 0; background: transparent; padding: 11px 13px; text-align: left; cursor: pointer; }
+.template-picker li > button:first-child:hover { background: #f4f5f6; }
+.template-picker strong { overflow-wrap: anywhere; font-size: 14px; }
+.template-picker small { color: var(--muted); font-size: 12px; }
+.template-applied { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.template-applied button { border: 0; background: transparent; padding: 0; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .composer-side { display: grid; align-content: start; gap: 20px; min-width: 0; }
 .slide-preview { border: 1px solid var(--line); border-radius: 8px; padding: 18px; background: white; }
 .slide-preview-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }

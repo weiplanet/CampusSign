@@ -6,29 +6,43 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
 import { CampaignCopyBlocks } from "@/components/campaign-copy-blocks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { ScreenTargets } from "@/components/screen-targets";
 import { CampaignSlidePreview } from "@/components/campaign-slide-preview";
+import { TemplatePicker } from "@/components/template-picker";
 import { createDraftCampaignContent, type CampaignContent, type SupportedLanguageCode } from "@/lib/campaign-content";
 import { urgencyLabel } from "@/lib/campaign-display";
 import { toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
+import { applyNoticeTemplate, type NoticeTemplate } from "@/lib/notice-templates";
 
 type CampaignComposerProps = {
   tenantId: string;
   screens: Screen[];
   timezone: string;
   defaultLanguageCode: SupportedLanguageCode;
+  templates: NoticeTemplate[];
+  templatesError: string | null;
+  canDeleteTemplates: boolean;
 };
 
-export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageCode }: CampaignComposerProps) {
+export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageCode, templates, templatesError, canDeleteTemplates }: CampaignComposerProps) {
   const router = useRouter();
   const [content, setContent] = useState<CampaignContent>(() => createDraftCampaignContent({ timezone, languageCode: defaultLanguageCode }));
   const [selectedScreenIds, setSelectedScreenIds] = useState<string[]>([]);
+  // Undo is offered until the filled-in wording is edited.
+  const [applied, setApplied] = useState<{ name: string; before: CampaignContent; after: CampaignContent } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const campusCount = new Set(screens.map((screen) => screen.campus)).size;
   const isComplete = content.title.trim().length > 0 && content.copyBlocks.every((block) => block.headline.trim().length > 0 && block.body.trim().length > 0);
+
+  function fillFromTemplate(template: NoticeTemplate) {
+    const after = applyNoticeTemplate(content, template);
+    setApplied({ name: template.name, before: content, after });
+    setContent(after);
+  }
 
   function updateSchedule(field: "startsAt" | "endsAt", value: string) {
     const timestamp = value ? zonedDateTimeLocalToIso(value, content.timezone) : null;
@@ -67,6 +81,10 @@ export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageC
       <section className="composer-card" aria-labelledby="composer-title">
         <div className="step-label"><span>1</span><div><strong id="composer-title">Write the announcement</strong><small>Add a headline and screen copy for every language your campus reads.</small></div></div>
 
+        {templates.length ? <TemplatePicker templates={templates} tenantId={tenantId} canDelete={canDeleteTemplates} onUse={fillFromTemplate} /> : null}
+        {templatesError ? <div className="generation-error" role="alert"><strong>Templates unavailable</strong><span>{templatesError}</span></div> : null}
+        {applied && applied.after === content ? <p className="template-applied" role="status">Filled in from “{applied.name}”. Check the details, then choose dates and screens. <button type="button" onClick={() => setContent(applied.before)}>Undo</button></p> : null}
+
         <label className="campaign-title-field">Campaign title<input maxLength={100} value={content.title} onChange={(event) => setContent((current) => ({ ...current, title: event.target.value }))} /></label>
 
         <CampaignCopyBlocks copyBlocks={content.copyBlocks} onChange={(copyBlocks) => setContent((current) => ({ ...current, copyBlocks }))} />
@@ -80,7 +98,7 @@ export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageC
         {scheduleError ? <div className="generation-error" role="alert"><strong>Invalid campaign time</strong><span>{scheduleError}</span></div> : null}
         {error ? <div className="generation-error" role="alert"><strong>Draft not saved</strong><span>{error}</span></div> : null}
 
-        <div className="composer-actions"><p>Campaign times use {content.timezone}. An owner or admin publishes the draft.</p><button className="button button--primary async-action" type="button" onClick={saveDraft} disabled={isPending || !isComplete}>{isPending ? <><i className="spinner" /> Saving draft…</> : <>Save draft <AppIcon icon={ArrowRight01Icon} size={15} /></>}</button></div>
+        <div className="composer-actions"><p>Campaign times use {content.timezone}. An owner or admin publishes the draft.</p><SaveTemplateDialog tenantId={tenantId} content={content} /><button className="button button--primary async-action" type="button" onClick={saveDraft} disabled={isPending || !isComplete}>{isPending ? <><i className="spinner" /> Saving draft…</> : <>Save draft <AppIcon icon={ArrowRight01Icon} size={15} /></>}</button></div>
       </section>
 
       <div className="composer-side">
