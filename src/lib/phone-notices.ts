@@ -6,7 +6,9 @@ export type PhoneMedia = {
   kind: "image" | "video" | "document";
   /** Null for a PDF, which is shown as its pages. */
   url: string | null;
-  pages: { url: string; width: number; height: number }[];
+  /** Shown on the page. The full-size picture opens on tap. Null unless this is an image. */
+  smallUrl: string | null;
+  pages: { url: string; smallUrl: string; width: number; height: number }[];
 };
 
 export type PhoneNotice = {

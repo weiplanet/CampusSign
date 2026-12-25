@@ -14,10 +14,6 @@ These are proposed priorities, not release commitments. See the [README](README.
 
 Students can read notices and see images, PDFs and videos from one link per school, added as a phone screen. See the [changelog](CHANGELOG.md).
 
-**Next**
-
-- Make smaller copies of large images for phones.
-
 **Later: phone notifications**
 
 - Students can opt in to alerts for important and emergency notices. iPhones require adding the page to the home screen first.

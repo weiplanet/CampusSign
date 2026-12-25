@@ -14,7 +14,8 @@ function mediaWithUrls(slug: string, { key, title, kind, pages }: StoredMedia): 
   return {
     title, kind,
     url: kind === "document" ? null : url,
-    pages: pages.map(({ page, width, height }) => ({ url: `${url}?page=${page}`, width, height })),
+    smallUrl: kind === "image" ? `${url}?size=small` : null,
+    pages: pages.map(({ page, width, height }) => ({ url: `${url}?page=${page}`, smallUrl: `${url}?page=${page}&size=small`, width, height })),
   };
 }
 
@@ -36,7 +37,8 @@ export const getPhonePage = cache(async (slug: string): Promise<{ page: PhonePag
         const media: PhoneMedia | null = asset ? {
           title: content.title, kind: asset.kind,
           url: asset.kind === "document" ? null : asset.storagePath,
-          pages: asset.pagePaths.map((url) => ({ url, width: 1280, height: 720 })),
+          smallUrl: asset.kind === "image" ? asset.storagePath : null,
+          pages: asset.pagePaths.map((url) => ({ url, smallUrl: url, width: 1280, height: 720 })),
         } : null;
         return { urgency: content.urgency, variants: content.copyBlocks, media };
       });
