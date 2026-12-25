@@ -1,4 +1,5 @@
 import "server-only";
+import { highestUrgency, urgencyFrom, type Urgency } from "@/lib/campaign-content";
 import { nextShowing, repeatFromRow, type WeeklyRepeat } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
@@ -12,7 +13,7 @@ export type ScreenRotationItem = {
   campaignId: string;
   title: string;
   kind: "text" | "image" | "video" | "document";
-  urgency: "normal" | "important" | "emergency";
+  urgency: Urgency;
   state: RotationState;
   startsAt: string | null;
   endsAt: string | null;
@@ -115,14 +116,13 @@ function mapRotation(row: PlaylistRow, now = Date.now()): ScreenRotation {
       const durationSeconds = kind === "text"
         ? variants.length * campaign.display_duration_seconds
         : (campaign.media_duration_seconds ?? campaign.display_duration_seconds) * pageCount;
-      const urgencyValue = campaign.urgency;
       const repeat = repeatFromRow(campaign);
       return [{
         id: item.id,
         campaignId: campaign.id,
         title: campaign.title,
         kind,
-        urgency: urgencyValue === "important" || urgencyValue === "emergency" ? urgencyValue : "normal",
+        urgency: urgencyFrom(campaign.urgency),
         state: rotationState(campaign, repeat, now),
         startsAt: campaign.starts_at,
         endsAt: campaign.ends_at,
@@ -139,8 +139,7 @@ function mapRotation(row: PlaylistRow, now = Date.now()): ScreenRotation {
 
 function summarizeRotation(row: Pick<PlaylistRow, "id" | "screen_id" | "name" | "updated_at">, items: ScreenRotationItem[]): ScreenRotation {
   const liveItems = items.filter((item) => item.state === "live");
-  const winningUrgency = liveItems.reduce((highest, item) => Math.max(highest, item.urgency === "emergency" ? 100 : item.urgency === "important" ? 50 : 0), -1);
-  const activeItems = liveItems.filter((item) => (item.urgency === "emergency" ? 100 : item.urgency === "important" ? 50 : 0) === winningUrgency);
+  const activeItems = highestUrgency(liveItems);
   return {
     id: row.id,
     screenId: row.screen_id,

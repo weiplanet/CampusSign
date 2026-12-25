@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { urgencies } from "../src/lib/campaign-content.ts";
 import { campaignDisplayState, formatCampaignTime, formatRepeat, nextScheduledCampaign, rotationStateLabel, urgencyLabel } from "../src/lib/campaign-display.ts";
 import type { WeeklyRepeat } from "../src/lib/campaign-schedule.ts";
 
@@ -38,7 +39,7 @@ test("an empty campaign list has no next up", () => {
 // every label the interface shows comes from these maps.
 test("stored states and priorities are shown as words", () => {
   assert.deepEqual((["live", "scheduled", "expired", "inactive"] as const).map(rotationStateLabel), ["Live", "Scheduled", "Expired", "Inactive"]);
-  assert.deepEqual((["normal", "important", "emergency"] as const).map(urgencyLabel), ["Normal", "Important", "Emergency"]);
+  assert.deepEqual(urgencies.map(urgencyLabel), ["Standby", "Normal", "Important", "Emergency"]);
 });
 
 test("every state campaignDisplayState can return has a rotation label", () => {

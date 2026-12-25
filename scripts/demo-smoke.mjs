@@ -127,6 +127,18 @@ assert.match(await phones("demo-maple-grove"), /<video[^>]+art\.mp4/);
 assert.equal((await fetch(`${base}/s/other`)).status, 404);
 await request(`${campaign}/take-down`, "POST");
 assert.ok(!(await phones("demo-cedar-heights")).includes("New headline"), "A notice that was taken down stayed on phones");
+
+// Standby fills a phone page or TV only while nothing else is on it.
+const standby = { content: { ...content, urgency: "standby" }, screenIds: [screen, cedarPhones] };
+await request(publish, "PATCH", standby);
+assert.ok(!(await phones("demo-cedar-heights")).includes("New headline"), "Standby was listed beside a notice");
+assert.ok(!(await playing()).includes(campaignId), "Standby played beside a notice");
+const beforeQuiet = cookie;
+for (const id of demoWorkspace().playlist(cedarPhones).map((c) => c.id)) await request(`/api/campaigns/${id}/take-down`, "POST");
+assert.match(await phones("demo-cedar-heights"), /New headline/);
+for (const id of (await playing())) await request(`/api/campaigns/${id}/take-down`, "POST");
+assert.deepEqual(await playing(), [campaignId], "Standby did not fill a quiet screen");
+cookie = beforeQuiet;
 await request(publish, "PATCH", draft);
 // One campaign made here, then one sample campaign and one media campaign.
 for (const id of [campaignId, notice.campaignId, guide.campaignId]) {
@@ -139,4 +151,4 @@ cookie = "";
 assert.equal((await request(active)).configVersion, initial.configVersion, "Another visitor saw the changes");
 cookie = "campussign-demo-v1=corrupt";
 assert.equal((await request(active)).configVersion, initial.configVersion);
-console.log("Demo playback, publishing, scheduling, repeats, ordering, take down, deletion, phone pages and browser isolation passed.");
+console.log("Demo playback, publishing, scheduling, repeats, ordering, take down, deletion, standby, phone pages and browser isolation passed.");

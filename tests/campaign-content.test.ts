@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDraftCampaignContent, duplicateCampaignContent, parseCampaignContent, supportedLanguages, type CampaignContent, type SupportedLanguageCode } from "../src/lib/campaign-content.ts";
+import { createDraftCampaignContent, duplicateCampaignContent, highestUrgency, parseCampaignContent, supportedLanguages, urgencyFrom, type CampaignContent, type SupportedLanguageCode } from "../src/lib/campaign-content.ts";
 
 function filledContent(languageCodes: SupportedLanguageCode[] = ["en"]): CampaignContent {
   return {
@@ -78,4 +78,15 @@ test("a duplicated title stays within the limit without splitting an emoji", () 
   const copy = duplicateCampaignContent({ ...filledContent(), title: `${"a".repeat(91)}\u{1F392}` });
   assert.equal(copy.title, `Copy of ${"a".repeat(91)}`);
   assert.doesNotThrow(() => parseCampaignContent(copy));
+});
+
+test("standby shows only when nothing else is live", () => {
+  const [standby, normal, emergency] = (["standby", "normal", "emergency"] as const).map((urgency) => ({ urgency }));
+  assert.deepEqual(highestUrgency([standby, standby]), [standby, standby]);
+  assert.deepEqual(highestUrgency([standby, normal, normal]), [normal, normal]);
+  assert.deepEqual(highestUrgency([normal, emergency, standby]), [emergency]);
+  assert.deepEqual(highestUrgency([]), []);
+  assert.equal(parseCampaignContent({ ...filledContent(), urgency: "standby" }).urgency, "standby");
+  assert.equal(urgencyFrom("standby"), "standby");
+  assert.equal(urgencyFrom("unknown"), "normal");
 });

@@ -1,4 +1,5 @@
 import "server-only";
+import { urgencyFrom, type Urgency } from "@/lib/campaign-content";
 import { repeatFromRow, type WeeklyRepeat } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
@@ -28,7 +29,7 @@ export type EditableMediaCampaign = {
   status: "draft" | "approved" | "published" | "expired";
   assetId: string;
   title: string;
-  urgency: "normal" | "important" | "emergency";
+  urgency: Urgency;
   timezone: string;
   startsAt: string;
   endsAt: string;
@@ -119,7 +120,6 @@ export async function getEditableMediaCampaign(tenantId: string, campaignId: str
   if (!data?.media_asset_id || !data.starts_at || !data.ends_at) return { campaign: null as EditableMediaCampaign | null, error: null as string | null };
 
   const { title, urgency, timezone } = data;
-  const normalizedUrgency: EditableMediaCampaign["urgency"] = urgency === "important" || urgency === "emergency" ? urgency : "normal";
 
   return {
     campaign: {
@@ -127,7 +127,7 @@ export async function getEditableMediaCampaign(tenantId: string, campaignId: str
       status: data.status as EditableMediaCampaign["status"],
       assetId: data.media_asset_id,
       title: typeof title === "string" ? title : "Media campaign",
-      urgency: normalizedUrgency,
+      urgency: urgencyFrom(urgency),
       timezone: typeof timezone === "string" ? timezone : "America/Vancouver",
       startsAt: data.starts_at,
       endsAt: data.ends_at,

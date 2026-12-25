@@ -62,7 +62,7 @@ export function rotationKindLabel(kind: keyof typeof rotationKindLabels) {
   return rotationKindLabels[kind];
 }
 
-const urgencyLabels = { normal: "Normal", important: "Important", emergency: "Emergency" } as const;
+const urgencyLabels = { standby: "Standby", normal: "Normal", important: "Important", emergency: "Emergency" } as const;
 
 /** One source for the priority words, so a select never prints the stored value. */
 export function urgencyLabel(urgency: keyof typeof urgencyLabels) {

@@ -19,7 +19,7 @@ export function PhoneMediaNotice({ media, urgency, words }: PhoneMediaNoticeProp
   ));
 
   return <article className={`phone-notice phone-notice--${urgency} phone-media`}>
-    {urgency === "normal" ? null : <strong className="phone-notice-label phone-media-label">{words[urgency]}</strong>}
+    {urgency === "normal" || urgency === "standby" ? null : <strong className="phone-notice-label phone-media-label">{words[urgency]}</strong>}
     <h2 dir="auto">{title}</h2>
     {/* The size is a guess until the picture loads; CSS keeps its real shape. */}
     {url && smallUrl ? <Picture url={url} smallUrl={smallUrl} alt={title} width={1600} height={900} /> : null}

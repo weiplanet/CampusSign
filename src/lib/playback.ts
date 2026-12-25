@@ -1,3 +1,5 @@
+import type { Urgency } from "./campaign-content.ts";
+
 export type PlayerVariant = {
   id: string;
   languageCode: string;
@@ -29,7 +31,7 @@ export type PlaybackItem = {
   id: string;
   campaignId: string;
   title: string;
-  urgency: "normal" | "important" | "emergency";
+  urgency: Urgency;
   startsAt: string;
   endsAt: string;
   /** When this showing stops. Missing until its migration is applied. */
