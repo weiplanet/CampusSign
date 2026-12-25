@@ -16,7 +16,7 @@ See [beta release notes](docs/releases/v0.1.0.md) for installation, upgrade and 
 - Take down, delete and duplicate announcements. Media campaigns can be taken down and deleted. Taking down and deleting need owner or admin access.
 - Remove members and screens as an owner or admin. Removing members needs the [member removal migration](supabase/migrations/202612240001_member_removal.sql).
 - Reset a forgotten password by email. Existing installations must allow `/reset-password` as a redirect URL in Supabase Auth.
-- Student phones: add a phone screen for a school and share its link or QR code. Students read the notices published to it in their phone's language, and see images, PDFs and videos, without an app or account. Needs the [phone notices](supabase/migrations/202612240002_phone_notices.sql), [reserved phone links](supabase/migrations/202612240003_reserve_phone_links.sql) and [phone media](supabase/migrations/202612240004_phone_media.sql) migrations.
+- Student phones: add a phone screen for a school and share its link or QR code. Students read the notices published to it in their phone's language, and see images, PDFs and videos, without an app or account. Pictures are sent as smaller copies to save mobile data. Needs the [phone notices](supabase/migrations/202612240002_phone_notices.sql), [reserved phone links](supabase/migrations/202612240003_reserve_phone_links.sql) and [phone media](supabase/migrations/202612240004_phone_media.sql) migrations.
 - Public home page with links to Studio, Screens and the Library.
 - A local demo quick start, Supabase installation guide, community policies and automated pull request checks.
 
