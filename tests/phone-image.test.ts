@@ -21,16 +21,30 @@ test("sideways phone photos are turned upright", async () => {
   assert.deepEqual([width, height, orientation], [1080, 2160, undefined]);
 });
 
-test("a copy is made once, and a failure is tried again", async () => {
+test("a copy is made once", async () => {
   const bytes = await picture(20, 20).png().toBuffer();
   let loads = 0;
   const load = () => { loads += 1; return reply(bytes)(); };
   await Promise.all([phoneCopy("once", load), phoneCopy("once", load)]);
   assert.equal(loads, 1);
+});
 
+test("a failure is remembered for ten minutes, then tried again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const bytes = await picture(20, 20).png().toBuffer();
   await assert.rejects(phoneCopy("retry", async () => new Response(null, { status: 502 })), /502/);
-  await assert.rejects(phoneCopy("retry", reply(Buffer.from("not a picture"))));
-  assert.ok(await phoneCopy("retry", load));
+  await assert.rejects(phoneCopy("retry", reply(bytes)), /502/);
+  t.mock.timers.tick(10 * 60 * 1000);
+  assert.ok(await phoneCopy("retry", reply(bytes)));
+});
+
+test("other formats, oversized files and huge pictures are refused", async () => {
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+  await assert.rejects(phoneCopy("svg", reply(svg)), /not a JPEG or PNG/);
+  await assert.rejects(phoneCopy("gif", reply(await picture(10, 10).gif().toBuffer())), /not a JPEG or PNG/);
+  await assert.rejects(phoneCopy("heavy", reply(Buffer.alloc(25 * 1024 * 1024 + 1))), /too large/);
+  await assert.rejects(phoneCopy("huge", reply(await picture(10_000, 6_500).png().toBuffer())), /pixel limit/);
+  assert.ok(await phoneCopy("after a failure", reply(await picture(20, 20).png().toBuffer())));
 });
 
 test("old copies are dropped so memory stays bounded", async () => {
