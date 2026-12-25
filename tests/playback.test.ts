@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPlaybackSlides, playbackSignature, withoutEndedItems, type ActivePlayerPayload, type PlaybackPlaylist } from "../src/lib/playback.ts";
+import { buildPlaybackSlides, mediaUrls, playbackSignature, resumePlayback, withoutEndedItems, withStoredMedia, type ActivePlayerPayload, type PlaybackPlaylist } from "../src/lib/playback.ts";
 
 const playlist: PlaybackPlaylist = {
   id: "playlist-1",
@@ -101,4 +101,45 @@ test("a display drops each notice when its own showing stops", () => {
   assert.notEqual(playbackSignature(later), playbackSignature(payload), "The next refresh must be able to restore it");
   assert.deepEqual(shown("2026-07-18T00:00:00.000Z").playlist?.items, []);
   assert.equal(withoutEndedItems({ ...payload, playlist: null }, Date.now()).playlist, null);
+});
+
+const [welcome, event] = playlist.items;
+const layered: ActivePlayerPayload = {
+  screen: { id: "s", name: "Reception", campus: "Toronto", location: "Desk", orientation: "landscape" }, configVersion: "v1",
+  serverTime: "2026-07-17T12:00:00.000Z",
+  playlist: {
+    ...playlist,
+    items: [{ ...welcome, id: "emergency", urgency: "emergency", endsAt: "2026-07-17T13:00:00.000Z" }],
+    nextItems: [
+      { ...welcome, id: "standby", urgency: "standby", endsAt: "2026-08-01T00:00:00.000Z" },
+      { ...event, endsAt: "2026-07-17T14:00:00.000Z" },
+      { ...welcome, id: "ended-meanwhile", urgency: "important", endsAt: "2026-07-17T12:30:00.000Z" },
+    ],
+  },
+};
+const names = ({ playlist: shown }: ActivePlayerPayload) => [shown?.items.map((item) => item.id), shown?.nextItems?.map((item) => item.id)];
+
+test("a display without a connection moves on to the next priority", () => {
+  const at = (now: string, payload = layered) => withoutEndedItems(payload, Date.parse(now));
+  assert.equal(at("2026-07-17T12:29:59.000Z"), layered);
+  const normal = at("2026-07-17T13:00:00.000Z");
+  assert.deepEqual(names(normal), [["item-event"], ["standby"]]);
+  assert.deepEqual(names(at("2026-07-17T14:00:00.000Z", normal)), [["standby"], []]);
+  assert.deepEqual(names(at("2026-09-01T00:00:00.000Z", normal)), [[], []]);
+  assert.notEqual(playbackSignature(layered), playbackSignature({ ...layered, playlist: { ...layered.playlist!, nextItems: [] } }), "A change behind an emergency must reach the TV");
+});
+
+test("a saved copy leaves out items whose files are not on the TV", () => {
+  assert.deepEqual(mediaUrls(layered), ["/media/event"]);
+  assert.deepEqual(names(withStoredMedia(layered, new Set(["/media/event"]))), names(layered));
+  assert.deepEqual(names(withStoredMedia(layered, new Set())), [["emergency"], ["standby", "ended-meanwhile"]]);
+});
+
+test("a restarted TV shows only what has not ended, even when its clock is wrong", () => {
+  const fiveHoursFast = { payload: layered, clockOffset: -5 * 3_600_000 };
+  assert.deepEqual(names(resumePlayback(fiveHoursFast, Date.parse("2026-07-17T17:29:00.000Z")))[0], ["emergency"]);
+  const later = resumePlayback(fiveHoursFast, Date.parse("2026-07-17T18:30:00.000Z"));
+  assert.deepEqual(names(later)[0], ["item-event"]);
+  assert.equal(later.serverTime, "2026-07-17T13:30:00.000Z", "The countdown must continue from the corrected time");
+  assert.equal(resumePlayback({ payload: layered, clockOffset: 0 }, 0).playlist, null, "A clock that was reset says nothing about what has ended");
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { forgetPlayback, readSavedPlayback, savedPlayerPath } from "@/lib/saved-playback";
 
 export function PairDisplay() {
   const [code, setCode] = useState("");
@@ -18,6 +19,11 @@ export function PairDisplay() {
         });
         const result = await response.json();
         if (controller.signal.aborted) return;
+        // The site is up but cannot check the pairing, so keep playing what was saved.
+        if (response.status >= 500 && await readSavedPlayback().catch(() => null)) {
+          window.location.replace(savedPlayerPath);
+          return;
+        }
         if (!response.ok) {
           setCode("");
           setMessage(result.error ?? "Pairing unavailable.");
@@ -28,6 +34,7 @@ export function PairDisplay() {
           window.location.replace(`/player/${encodeURIComponent(result.screenId)}`);
           return;
         }
+        await forgetPlayback();
         setCode(result.code);
         setMessage("Codes expire after five minutes. This display will start automatically.");
         timer = setTimeout(() => check(false), 3000);

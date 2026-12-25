@@ -2,10 +2,6 @@
 
 These are proposed priorities, not release commitments. See the [README](README.md) for what works today and the [changelog](CHANGELOG.md) for recent changes.
 
-## Next workflows
-
-- Cache approved playback across restarts while respecting schedule expiry.
-
 ## School notices on phones
 
 Students can read notices and see images, PDFs and videos from one link per school, added as a phone screen. See the [changelog](CHANGELOG.md).

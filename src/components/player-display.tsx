@@ -6,12 +6,15 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useFitText } from "@/components/use-fit-text";
 import { languageDirection } from "@/lib/campaign-content";
 import { buildPlaybackSlides, playbackSignature, withoutEndedItems, type ActivePlayerPayload, type PlaybackSlide } from "@/lib/playback";
+import { forgetPlayback, savePlayback } from "@/lib/saved-playback";
 
 type PlayerDisplayProps = {
   initialPayload: ActivePlayerPayload;
   screenId: string;
   mode?: "live" | "preview";
   backHref?: string;
+  /** The payload is a saved copy, because the server could not be reached. */
+  startOffline?: boolean;
 };
 type PlayerSlideProps = { outgoing?: boolean; offline?: boolean; slide: PlaybackSlide | undefined };
 const PLAYER_TRANSITION_MS = 200;
@@ -79,13 +82,13 @@ function PlayerSlide({ outgoing = false, offline = false, slide }: PlayerSlidePr
   );
 }
 
-export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHref }: PlayerDisplayProps) {
+export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHref, startOffline = false }: PlayerDisplayProps) {
   const [payload, setPayload] = useState(initialPayload);
   const [slideIndex, setSlideIndex] = useState(0);
   const [outgoingSlide, setOutgoingSlide] = useState<PlaybackSlide | null>(null);
   // The server's time minus this page's steady clock. Null until the page has loaded.
   const serverClock = useRef<number | null>(null);
-  const [connectionState, setConnectionState] = useState<"live" | "retrying">("live");
+  const [connectionState, setConnectionState] = useState<"live" | "retrying">(startOffline ? "retrying" : "live");
   const slides = useMemo(() => buildPlaybackSlides(payload.playlist), [payload.playlist]);
   const slide = slides[slideIndex % Math.max(slides.length, 1)];
   const nextSlide = slides.length > 1 ? slides[(slideIndex + 1) % slides.length] : undefined;
@@ -102,6 +105,7 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
       try {
         const response = await fetch(`/api/player/${screenId}/active`, { cache: "no-store" });
         if (active && (response.status === 401 || response.status === 403)) {
+          await forgetPlayback();
           window.location.replace("/pair");
           return;
         }
@@ -111,6 +115,8 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
         if (nextPayload.serverTime) serverClock.current = Date.parse(nextPayload.serverTime) - performance.now();
         setPayload((current) => playbackSignature(current) === playbackSignature(nextPayload) ? current : nextPayload);
         setConnectionState("live");
+        // Only a paired TV keeps a copy, never a preview on someone's computer.
+        if (nextPayload.screenPreview === false) void savePlayback(nextPayload);
       } catch {
         if (active) setConnectionState("retrying");
       }

@@ -17,6 +17,10 @@ create function pg_temp.on_tv() returns text language sql as $$
   select coalesce(string_agg(item->>'title', ',' order by item->>'title'), '')
   from jsonb_array_elements(public.preview_screen_playback('e8000000-0000-4000-8000-000000000001')#>'{payload,playlist,items}') item;
 $$;
+create function pg_temp.next_on_tv() returns text language sql as $$
+  select coalesce(string_agg(item->>'title', ',' order by item->>'title'), '')
+  from jsonb_array_elements(public.preview_screen_playback('e8000000-0000-4000-8000-000000000001')#>'{payload,playlist,nextItems}') item;
+$$;
 create function pg_temp.on_phones() returns text language sql as $$
   select coalesce(string_agg(coalesce(notice#>>'{media,title}', notice#>>'{variants,0,headline}'), ',' order by notice::text), '')
   from jsonb_array_elements(public.phone_notices('test-standby')->'notices') notice;
@@ -41,10 +45,13 @@ select pg_temp.publish(pg_temp.id_of('welcome'), 'Welcome', 'standby');
 do $$
 begin
   if pg_temp.on_tv() <> 'Photo,Welcome' then raise exception 'Standby is not on a quiet TV: %', pg_temp.on_tv(); end if;
+  if pg_temp.next_on_tv() <> '' then raise exception 'A TV is told twice what is on: %', pg_temp.next_on_tv(); end if;
   if pg_temp.on_phones() not like '%Photo%' or pg_temp.on_phones() not like '%Welcome%' then raise exception 'Standby is not on a quiet phone page: %', pg_temp.on_phones(); end if;
 
   perform pg_temp.publish(pg_temp.id_of('closed'), 'Closed', 'normal');
   if pg_temp.on_tv() <> 'Closed' then raise exception 'Standby plays beside a notice: %', pg_temp.on_tv(); end if;
+  -- A TV that goes offline now can move on to these.
+  if pg_temp.next_on_tv() <> 'Photo,Welcome' then raise exception 'A TV is not told what is next: %', pg_temp.next_on_tv(); end if;
   if pg_temp.on_phones() <> 'Closed' then raise exception 'Standby is listed beside a notice: %', pg_temp.on_phones(); end if;
 
   -- A notice can be changed to standby and back.
