@@ -13,7 +13,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ scre
   const access = await authorizedPlayback(supabase, screenId);
   if (!access) return NextResponse.json({ error: "Screen access unavailable." }, { status: 401 });
   const { payload } = access;
-  const campaign = payload.playlist?.items?.find((item) => item.campaignId === requestedCampaignId);
+  // A TV also stores the files it may need next, in case it loses its connection.
+  const campaign = [...payload.playlist?.items ?? [], ...payload.playlist?.nextItems ?? []].find((item) => item.campaignId === requestedCampaignId);
   const page = campaign?.media?.kind === "document" && Number.isInteger(requestedPage)
     ? campaign.media.pages?.find((item) => item.pageNumber === requestedPage)
     : null;

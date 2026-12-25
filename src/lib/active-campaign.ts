@@ -1,5 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { ActivePlayerPayload } from "@/lib/playback";
+import type { ActivePlayerPayload, PlaybackItem } from "@/lib/playback";
 import { createHash } from "node:crypto";
 import { showsUntil } from "@/lib/campaign-schedule";
 import { getDemo } from "@/lib/demo-session";
@@ -16,7 +16,7 @@ export async function getPlaybackConfigForScreen(screenId: string, heartbeat = f
     if (!screen) return null;
     const rotation = demoRotation(demo, screen);
     const now = new Date();
-    const items = rotation.activeItems.map(({ id }) => {
+    const toItem = ({ id }: { id: string }): PlaybackItem => {
       const { content, assetId } = demo.campaigns.find((c) => c.id === id)!;
       const { title, urgency, displayDurationSeconds, startsAt, endsAt } = content;
       const asset = demo.assets.find((a) => a.id === assetId);
@@ -29,30 +29,33 @@ export async function getPlaybackConfigForScreen(screenId: string, heartbeat = f
           pages: asset.pagePaths.map((url, index) => ({ pageNumber: index + 1, storagePath: url, url, width: 1280, height: 720 })),
         } : null,
       };
-    });
+    };
+    const items = rotation.activeItems.map(toItem);
+    const nextItems = rotation.items.filter((item) => item.state === "live" && !rotation.activeItems.includes(item)).map(toItem);
     const configVersion = createHash("sha256").update(JSON.stringify(items)).digest("hex");
-    return { screen, configVersion, serverTime: now.toISOString(), playlist: { id: screenId, name: screen.name, items } };
+    return { screen, configVersion, serverTime: now.toISOString(), playlist: { id: screenId, name: screen.name, items, nextItems } };
   }
   const access = await authorizedPlayback(supabase, screenId, heartbeat);
   if (!access) return null;
   const { payload, preview } = access;
+  const withUrls = (item: PlaybackItem): PlaybackItem => {
+    if (!item.media) return { ...item, media: null };
+    // The file's id makes a new address when a campaign's file is replaced.
+    const url = `/api/player/${encodeURIComponent(screenId)}/media?campaignId=${encodeURIComponent(item.campaignId)}&file=${encodeURIComponent(item.media.id)}`;
+    return { ...item, media: {
+      ...item.media,
+      url: item.media.kind === "document" ? null : url,
+      pages: (item.media.pages ?? []).map((page) => ({ ...page, url: `${url}&page=${page.pageNumber}` })),
+    } };
+  };
   return {
     ...payload,
     serverTime: new Date().toISOString(),
     screenPreview: preview,
     playlist: payload.playlist ? {
       ...payload.playlist,
-      items: payload.playlist.items.map((item) => ({
-        ...item,
-        media: item.media ? {
-          ...item.media,
-          url: item.media.kind === "document" ? null : `/api/player/${encodeURIComponent(screenId)}/media?campaignId=${encodeURIComponent(item.campaignId)}`,
-          pages: (item.media.pages ?? []).map((page) => ({
-            ...page,
-            url: `/api/player/${encodeURIComponent(screenId)}/media?campaignId=${encodeURIComponent(item.campaignId)}&page=${page.pageNumber}`,
-          })),
-        } : null,
-      })),
+      items: payload.playlist.items.map(withUrls),
+      nextItems: (payload.playlist.nextItems ?? []).map(withUrls),
     } : null,
   };
 }

@@ -133,6 +133,7 @@ const standby = { content: { ...content, urgency: "standby" }, screenIds: [scree
 await request(publish, "PATCH", standby);
 assert.ok(!(await phones("demo-cedar-heights")).includes("New headline"), "Standby was listed beside a notice");
 assert.ok(!(await playing()).includes(campaignId), "Standby played beside a notice");
+assert.ok((await request(active)).playlist.nextItems.some((item) => item.campaignId === campaignId), "A TV was not told what is next");
 const beforeQuiet = cookie;
 for (const id of demoWorkspace().playlist(cedarPhones).map((c) => c.id)) await request(`/api/campaigns/${id}/take-down`, "POST");
 assert.match(await phones("demo-cedar-heights"), /New headline/);
