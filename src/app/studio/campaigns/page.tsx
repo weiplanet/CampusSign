@@ -49,7 +49,7 @@ export default async function CampaignsPage({ searchParams }: CampaignsPageProps
 
       <div className="campaign-view-content">
         {showingLibrary ? (
-          mediaData.error || editableMedia.error ? <div className="campaign-load-error" role="alert"><strong>Library unavailable</strong><p>{mediaData.error ?? editableMedia.error}</p></div> : <MediaLibrary assets={mediaData.assets} screens={mediaData.screens} tenantId={tenantId} defaultTimezone={settings.timezone} configured={mediaData.configured} canUpload={canUpload} canSchedule={canSchedule} canDelete={mediaData.role === "owner" || mediaData.role === "admin"} initialCampaign={showingLibrary ? editableMedia.campaign : null} />
+          mediaData.error || editableMedia.error ? <div className="campaign-load-error" role="alert"><strong>Library unavailable</strong><p>{mediaData.error ?? editableMedia.error}</p></div> : <MediaLibrary key={editableMedia.campaign?.id ?? "library"} assets={mediaData.assets} screens={mediaData.screens} tenantId={tenantId} defaultTimezone={settings.timezone} configured={mediaData.configured} canUpload={canUpload} canSchedule={canSchedule} canDelete={mediaData.role === "owner" || mediaData.role === "admin"} initialCampaign={showingLibrary ? editableMedia.campaign : null} />
         ) : (
           <>
             {campaigns.length ? <section className="management-summary" aria-label="Campaign summary"><div><strong>{campaigns.length}</strong><span>Total campaigns</span></div><div><strong>{liveCount}</strong><span>Broadcasting now</span></div><div><strong>{scheduledCount}</strong><span>Scheduled</span></div></section> : null}

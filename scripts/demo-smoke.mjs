@@ -76,6 +76,10 @@ assert.ok(!(await playing()).includes(campaignId), "A campaign that was taken do
 await request(`${campaign}/take-down`, "POST", undefined, 409);
 await request(publish, "PATCH", draft);
 assert.ok((await playing()).includes(campaignId));
+const library = await (await fetch(`${base}/studio/campaigns?view=library`, { headers: { cookie } })).text();
+assert.match(library, /Search files by title or campaign/);
+assert.match(library, /Used in “/, "The library does not say which campaign uses a file");
+
 // Templates are saved from an announcement, offered in the composer and private to this browser.
 const composer = async () => (await fetch(`${base}/studio/campaigns/new`, { headers: { cookie } })).text();
 const tenantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

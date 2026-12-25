@@ -7,6 +7,7 @@ import { useRef, useState, useTransition } from "react";
 import { ArrowUpRight01Icon, FileImageIcon, FilePlayIcon, FolderLibraryIcon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
 import { CampaignActions } from "@/components/campaign-actions";
+import { MediaPreviewDialog } from "@/components/media-preview-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -26,6 +27,7 @@ import { screenStatusLabel } from "@/lib/screen-status";
 import type { Screen } from "@/lib/demo-data";
 import type { EditableMediaCampaign, MediaAsset } from "@/lib/media-data";
 import { cleanupLimit, deleteUnusedMedia, removeMediaObjects } from "@/lib/media-cleanup";
+import { findMedia, type MediaKindFilter } from "@/lib/media-search";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type MediaLibraryProps = {
@@ -58,6 +60,17 @@ function formatBytes(bytes: number) {
 function storageFilename(name: string) {
   const safeName = name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
   return safeName || "media";
+}
+
+const kindLabels: Record<MediaKindFilter, string> = { all: "All types", image: "Images", document: "PDFs", video: "Videos" };
+
+function fileDetails(asset: MediaAsset) {
+  return `${asset.mimeType} · ${formatBytes(asset.sizeBytes)}${asset.kind === "document" ? ` · ${asset.pageCount} pages` : ""}`;
+}
+
+function usage(campaigns: MediaAsset["campaigns"]) {
+  if (!campaigns.length) return "Unused";
+  return `Used in “${campaigns[0].title}”${campaigns.length > 1 ? ` and ${campaigns.length - 1} more` : ""}`;
 }
 
 function storageTotal(assets: MediaAsset[]) {
@@ -96,6 +109,9 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
   // The past end time a publisher has been warned about. Changing it warns again.
   const [warnedEnd, setWarnedEnd] = useState<string | null>(null);
   const endedWarning = warnedEnd !== null && warnedEnd === zonedDateTimeLocalToIso(endsAt, timezone);
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<MediaKindFilter>("all");
+  const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -106,8 +122,10 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
   // A campaign that was taken down is a draft: saving it puts it on screens again.
   const editingPublished = editingCampaignId !== null && initialCampaign?.status === "published";
   const unused = assets.filter((asset) => asset.campaignCount === 0);
-  const checked = unused.filter((asset) => checkedIds.includes(asset.id));
-  const visibleAssets = unusedOnly ? unused : assets;
+  const visibleAssets = findMedia(unusedOnly ? unused : assets, query, kind);
+  // Only files on show can be deleted, so a search never hides part of a selection.
+  const checked = visibleAssets.filter((asset) => asset.campaignCount === 0 && checkedIds.includes(asset.id));
+  const isSearching = query.trim() !== "" || kind !== "all";
 
   function cleanup() {
     const client = createSupabaseBrowserClient();
@@ -320,6 +338,15 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
       <section className="media-library-panel" aria-labelledby="media-library-title">
         <div className="panel-heading flex-wrap">
           <div><h2 id="media-library-title">Library shelf</h2></div>
+          <div className="media-filters" role="search">
+          <Input type="search" aria-label="Search files by title or campaign" placeholder="Search title or campaign" value={query} disabled={isDeleting} onChange={(event) => {
+            setQuery(event.target.value);
+            setCheckedIds([]);
+          }} />
+          <Select value={kind} disabled={isDeleting} onValueChange={(value) => {
+            setKind(value as MediaKindFilter);
+            setCheckedIds([]);
+          }}><SelectTrigger aria-label="File type"><SelectValue>{(value) => kindLabels[value as MediaKindFilter]}</SelectValue></SelectTrigger><SelectContent alignItemWithTrigger={false}>{Object.entries(kindLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={unusedOnly} disabled={isDeleting} onCheckedChange={(value) => {
               setUnusedOnly(value);
@@ -327,12 +354,13 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
             }} />
             Unused only ({unused.length} of {assets.length})
           </label>
+          </div>
         </div>
-        {unusedOnly && unused.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 text-sm">
-          <span>{storageTotal(unused)} unused · Includes PDF pages</span>
+        {unusedOnly && visibleAssets.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 text-sm">
+          <span>{storageTotal(visibleAssets)} unused · Includes PDF pages</span>
           {canDelete && !pendingPaths.length && <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" disabled={isDeleting} onClick={() => setCheckedIds(checked.length ? [] : unused.slice(0, cleanupLimit).map((asset) => asset.id))}>
-              {checked.length ? "Clear selection" : unused.length > cleanupLimit ? `Select first ${cleanupLimit}` : "Select all"}
+            <Button variant="outline" disabled={isDeleting} onClick={() => setCheckedIds(checked.length ? [] : visibleAssets.slice(0, cleanupLimit).map((asset) => asset.id))}>
+              {checked.length ? "Clear selection" : visibleAssets.length > cleanupLimit ? `Select first ${cleanupLimit}` : "Select all"}
             </Button>
             <Button variant="destructive" disabled={!checked.length || isDeleting} onClick={() => setConfirming(true)}>
               Delete selected{checked.length ? ` (${checked.length} · ${storageTotal(checked)})` : ""}
@@ -344,6 +372,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
           <span>Removed from the library, but storage cleanup is incomplete.</span>
           <Button variant="outline" disabled={isDeleting} onClick={cleanup}>{isDeleting ? "Retrying…" : "Retry storage cleanup"}</Button>
         </div> : deletedCount > 0 && <div className="publish-success" role="status">Deleted {deletedCount} unused file{deletedCount === 1 ? "" : "s"}.</div>}
+        {isSearching ? <p className="media-result-count" role="status">{visibleAssets.length} file{visibleAssets.length === 1 ? "" : "s"} found</p> : null}
         {visibleAssets.length ? <div className="media-grid">{visibleAssets.map((asset) => (
           <article className="media-card" key={asset.id}>
             <div className="media-preview">
@@ -354,17 +383,18 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
             </div>
             <div className="media-card-copy">
               <h3>{asset.title}</h3>
-              <p>{asset.mimeType} · {formatBytes(asset.sizeBytes)}{asset.kind === "document" ? ` · ${asset.pageCount} pages` : ""}</p>
+              <p>{fileDetails(asset)}</p>
               {unusedOnly && canDelete && !pendingPaths.length ? <label className="flex items-center gap-2 text-sm">
                 <Checkbox aria-label={`Select ${asset.title}`} checked={checkedIds.includes(asset.id)}
                   disabled={isDeleting || (checked.length >= cleanupLimit && !checkedIds.includes(asset.id))}
                   onCheckedChange={(value) => setCheckedIds((ids) => value ? [...ids, asset.id] : ids.filter((id) => id !== asset.id))} />
                 Select · {formatBytes(asset.storageBytes)}
-              </label> : <p>{asset.campaignCount ? `Used in ${asset.campaignCount} campaign${asset.campaignCount === 1 ? "" : "s"}` : "Unused"}</p>}
+              </label> : <p className="media-usage">{usage(asset.campaigns)}</p>}
+              <Button variant="outline" size="lg" type="button" aria-label={`Preview ${asset.title}`} onClick={() => setPreviewAsset(asset)}>Preview</Button>
               <Button variant="outline" size="lg" type="button" disabled={!canSchedule || isDeleting} onClick={() => openScheduler(asset)}>Schedule campaign</Button>
             </div>
           </article>
-        ))}</div> : unusedOnly ? <div className="media-empty"><h3>No unused files</h3><p>Turn off “Unused only” to see the full library.</p></div> : <div className="media-empty"><span><AppIcon icon={FolderLibraryIcon} size={32} /></span><h3>Your library is ready.</h3><p>Upload the first approved image or video to schedule it across campus screens.</p></div>}
+        ))}</div> : isSearching ? <div className="media-empty"><h3>No files found</h3><p>Try fewer words, another type{unusedOnly ? ", or turn off “Unused only”" : ""}.</p><Button variant="outline" onClick={() => { setQuery(""); setKind("all"); }}>Clear search</Button></div> : unusedOnly ? <div className="media-empty"><h3>No unused files</h3><p>Turn off “Unused only” to see the full library.</p></div> : <div className="media-empty"><span><AppIcon icon={FolderLibraryIcon} size={32} /></span><h3>Your library is ready.</h3><p>Upload the first approved image or video to schedule it across campus screens.</p></div>}
       </section>
 
       <Dialog open={confirming && canDelete && checked.length > 0} onOpenChange={(open) => { if (!isDeleting) setConfirming(open); }}>
@@ -380,6 +410,8 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {previewAsset ? <MediaPreviewDialog asset={previewAsset} details={fileDetails(previewAsset)} onClose={() => setPreviewAsset(null)} /> : null}
 
       {selectedAsset ? <Dialog open onOpenChange={(open) => { if (!open && !isScheduling) closeScheduler(); }}>
         <DialogContent className="media-schedule-dialog" showCloseButton={!isScheduling}>
