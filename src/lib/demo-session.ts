@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { parseCampaignContent, parseCampaignFields } from "./campaign-content";
 import { demoAssetIds, demoScreenIds, demoWorkspace, type DemoCampaign, type DemoChanges } from "./demo-data";
+import { parseNoticeTemplate, type NoticeTemplate } from "./notice-templates";
 
 export const demoCookie = "campussign-demo-v1";
 const maxDecoded = 32768;
@@ -29,14 +30,15 @@ export const getDemo = cache(async () => {
   if (!value) return demoWorkspace();
   try {
     const json = inflateRawSync(Buffer.from(value, "base64url"), { maxOutputLength: maxDecoded });
-    // Cookies written before campaigns could be deleted have no deleted list.
-    const { edits, orders, deleted = [] } = JSON.parse(json.toString()) as DemoChanges;
+    // Older cookies have no deleted list or templates.
+    const { edits, orders, deleted = [], templates = [] } = JSON.parse(json.toString()) as DemoChanges;
     if (edits.length > 30 || new Set(edits.map((c) => c.id)).size !== edits.length
-      || !Array.isArray(deleted) || !deleted.every((id) => typeof id === "string" && uuid.test(id))) return demoWorkspace();
+      || !Array.isArray(deleted) || !deleted.every((id) => typeof id === "string" && uuid.test(id))
+      || !Array.isArray(templates) || templates.length > 30 || !templates.every((t) => typeof t.id === "string" && uuid.test(t.id))) return demoWorkspace();
     for (const [screen, ids] of Object.entries(orders)) {
       if (!demoScreenIds.includes(screen) || !Array.isArray(ids) || !ids.every((id) => typeof id === "string" && uuid.test(id))) return demoWorkspace();
     }
-    return demoWorkspace({ edits: edits.map(validateCampaign), orders, deleted });
+    return demoWorkspace({ edits: edits.map(validateCampaign), orders, deleted, templates: templates.map((t) => ({ ...parseNoticeTemplate(t), id: t.id })) });
   } catch {
     return demoWorkspace();
   }
@@ -83,6 +85,23 @@ export async function deleteDemoCampaign(id: string) {
   // Sample campaigns come back unless they are remembered as deleted.
   const isSample = demoWorkspace().campaigns.some((c) => c.id === id);
   return save({ ...changes, edits, deleted: isSample ? [...changes.deleted, id] : changes.deleted }, { campaignId: id });
+}
+
+/** Returns null when the name is taken. */
+export async function saveDemoTemplate(template: Omit<NoticeTemplate, "id">) {
+  const { templates, changes } = await getDemo();
+  if (templates.some((t) => t.name === template.name)) return null;
+  const id = crypto.randomUUID();
+  return save({ ...changes, templates: [{ ...template, id }, ...(changes.templates ?? [])] }, { templateId: id });
+}
+
+export async function deleteDemoTemplate(id: string) {
+  const { templates, changes } = await getDemo();
+  if (!templates.some((t) => t.id === id)) return Response.json({ error: "This template no longer exists." }, { status: 404 });
+  const added = changes.templates ?? [];
+  // Sample templates come back unless they are remembered as deleted.
+  const isSample = !added.some((t) => t.id === id);
+  return save({ ...changes, templates: added.filter((t) => t.id !== id), deleted: isSample ? [...changes.deleted, id] : changes.deleted }, { templateId: id });
 }
 
 export async function reorderDemo(screenId: string, itemIds: unknown) {

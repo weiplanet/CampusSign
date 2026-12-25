@@ -4,7 +4,6 @@ These are proposed priorities, not release commitments. See the [README](README.
 
 ## Next workflows
 
-- Reuse school notice templates.
 - Find and preview library files by name, type and campaign.
 - Schedule recurring notices around the school week.
 - Target screen groups and configure standby content.

@@ -5,7 +5,7 @@ import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
 import { StudioShell } from "@/components/studio-shell";
 import { CampaignComposer } from "@/components/campaign-composer";
-import { getStudioScreens } from "@/lib/studio-data";
+import { getNoticeTemplates, getStudioScreens } from "@/lib/studio-data";
 import { getWorkspace } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "New announcement" };
@@ -13,8 +13,8 @@ export const metadata: Metadata = { title: "New announcement" };
 export default async function NewCampaignPage() {
   const access = await getWorkspace();
   const { tenantId, settings } = access;
-  const { screens, error } = await getStudioScreens(tenantId);
   if (access.configured && !["owner", "admin", "editor"].includes(access.role ?? "")) redirect("/studio/campaigns");
+  const [{ screens, error }, { templates, error: templatesError }] = await Promise.all([getStudioScreens(tenantId), getNoticeTemplates(tenantId)]);
 
   return (
     <StudioShell active="campaigns" canManageUsers={access.role === "owner" || access.role === "admin"}>
@@ -29,7 +29,7 @@ export default async function NewCampaignPage() {
           <p>{error}</p>
         </div>
       ) : (
-        <CampaignComposer tenantId={tenantId} screens={screens} timezone={settings.timezone} defaultLanguageCode={settings.defaultLanguageCode} />
+        <CampaignComposer tenantId={tenantId} screens={screens} timezone={settings.timezone} defaultLanguageCode={settings.defaultLanguageCode} templates={templates} templatesError={templatesError} canDeleteTemplates={access.role === "owner" || access.role === "admin"} />
       )}
     </StudioShell>
   );

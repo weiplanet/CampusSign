@@ -7,6 +7,7 @@ import { ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon } from "@hugeicon
 import { AppIcon } from "@/components/app-icon";
 import { CampaignCopyBlocks } from "@/components/campaign-copy-blocks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { ScreenTargets } from "@/components/screen-targets";
 import { CampaignSlidePreview } from "@/components/campaign-slide-preview";
 import type { CampaignContent } from "@/lib/campaign-content";
@@ -15,6 +16,7 @@ import { hasEnded, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/c
 import type { Screen } from "@/lib/demo-data";
 
 type CampaignEditorProps = {
+  tenantId: string;
   campaignId: string;
   initialContent: CampaignContent;
   initialScreenIds: string[];
@@ -25,7 +27,7 @@ type CampaignEditorProps = {
   canPublish: boolean;
 };
 
-export function CampaignEditor({ campaignId, initialContent, initialScreenIds, status, stateLabel, screens, canEdit, canPublish }: CampaignEditorProps) {
+export function CampaignEditor({ tenantId, campaignId, initialContent, initialScreenIds, status, stateLabel, screens, canEdit, canPublish }: CampaignEditorProps) {
   const router = useRouter();
   const [content, setContent] = useState(initialContent);
   const [selectedScreenIds, setSelectedScreenIds] = useState(initialScreenIds);
@@ -139,7 +141,7 @@ export function CampaignEditor({ campaignId, initialContent, initialScreenIds, s
         {success === "draft" ? <div className="publish-success" role="status"><strong>Draft saved</strong><span>Your changes remain unpublished.</span></div> : null}
         {success === "published" && status === "published" ? <div className="publish-success" role="status"><strong>Changes published</strong><span>{phonesOnly ? "Students see it the next time they open the phone page." : "Targeted players will refresh within five seconds."}</span>{firstScreen ? <Link href={firstScreen.phoneSlug ? `/s/${firstScreen.phoneSlug}` : `/player/${firstScreen.id}`} target="_blank">{firstScreen.phoneSlug ? "Open phone page" : "Open player"} <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
 
-        <div className="review-actions"><Link className="button button--secondary" href="/studio/campaigns"><AppIcon icon={ArrowLeft01Icon} size={15} />Campaigns</Link><div><span>{stateLabel} campaign</span>{status !== "published" && canEdit ? <button className="button button--secondary async-action" type="button" disabled={isPending} onClick={saveDraft}>{isPending ? <><i className="spinner" /> Saving…</> : "Save draft"}</button> : null}<button className="button button--primary async-action" type="button" disabled={!canPublish || !selectedScreenIds.length || isPending} onClick={publishChanges}>{isPending ? <><i className="spinner" /> Working…</> : endedWarning ? <>Publish anyway <AppIcon icon={ArrowRight01Icon} size={15} /></> : status === "published" ? <>Save & republish <AppIcon icon={ArrowRight01Icon} size={15} /></> : <>Approve & publish <AppIcon icon={ArrowRight01Icon} size={15} /></>}</button></div></div>
+        <div className="review-actions"><Link className="button button--secondary" href="/studio/campaigns"><AppIcon icon={ArrowLeft01Icon} size={15} />Campaigns</Link><div><span>{stateLabel} campaign</span>{canEdit ? <SaveTemplateDialog tenantId={tenantId} content={content} /> : null}{status !== "published" && canEdit ? <button className="button button--secondary async-action" type="button" disabled={isPending} onClick={saveDraft}>{isPending ? <><i className="spinner" /> Saving…</> : "Save draft"}</button> : null}<button className="button button--primary async-action" type="button" disabled={!canPublish || !selectedScreenIds.length || isPending} onClick={publishChanges}>{isPending ? <><i className="spinner" /> Working…</> : endedWarning ? <>Publish anyway <AppIcon icon={ArrowRight01Icon} size={15} /></> : status === "published" ? <>Save & republish <AppIcon icon={ArrowRight01Icon} size={15} /></> : <>Approve & publish <AppIcon icon={ArrowRight01Icon} size={15} /></>}</button></div></div>
       </section>
 
       <div className="composer-side">

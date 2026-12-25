@@ -1,5 +1,6 @@
 import type { CampaignContent, CampaignCopyBlock } from "./campaign-content";
 import type { MediaAsset } from "./media-data";
+import type { NoticeTemplate } from "./notice-templates";
 import type { CampaignSummary } from "./studio-data";
 
 export type Screen = {
@@ -27,7 +28,7 @@ export type DemoCampaign = {
   createdAt: string;
 };
 
-export type DemoChanges = { edits: DemoCampaign[]; orders: Record<string, string[]>; deleted: string[] };
+export type DemoChanges = { edits: DemoCampaign[]; orders: Record<string, string[]>; deleted: string[]; templates?: NoticeTemplate[] };
 
 const displays = [
   ["Main entrance", "Cedar Heights", "Welcome desk", "Entrance"],
@@ -90,6 +91,20 @@ function seedCampaigns(now: number): DemoCampaign[] {
   return campaigns;
 }
 
+const sampleTemplates: NoticeTemplate[] = [
+  {
+    id: "ef000000-0000-4000-8000-000000000001", name: "School closed", urgency: "emergency", displayDurationSeconds: 12,
+    copyBlocks: [
+      { languageCode: "en", languageName: "English", headline: "School is closed today", body: "All classes and activities are cancelled. Check your email for updates." },
+      { languageCode: "fr", languageName: "French", headline: "L’école est fermée aujourd’hui", body: "Tous les cours et activités sont annulés. Consultez vos courriels pour les mises à jour." },
+    ],
+  },
+  {
+    id: "ef000000-0000-4000-8000-000000000002", name: "Club meeting", urgency: "normal", displayDurationSeconds: 10,
+    copyBlocks: [{ languageCode: "en", languageName: "English", headline: "Club meeting this week", body: "New members are welcome. Meet in room 12 after class." }],
+  },
+];
+
 export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {}, deleted: [] }, now = Date.now()) {
   const screens = displays.map(([name, campus, location, tag, phoneSlug = null], i): Screen => ({
     id: demoScreenIds[i], name, campus, location, tags: [tag], timezone: null, phoneSlug,
@@ -121,6 +136,8 @@ export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {}, de
     return campaigns.filter((c) => c.status === "published" && c.screenIds.includes(screenId))
       .sort((a, b) => rank(a.id) - rank(b.id));
   }
-  return { screens, campaigns, summaries, assets, playlist, changes };
+  const templates = [...(changes.templates ?? []), ...sampleTemplates.filter((t) => !changes.deleted.includes(t.id))]
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { screens, campaigns, summaries, assets, playlist, templates, changes };
 }
 
