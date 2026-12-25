@@ -76,6 +76,20 @@ assert.ok(!(await playing()).includes(campaignId), "A campaign that was taken do
 await request(`${campaign}/take-down`, "POST", undefined, 409);
 await request(publish, "PATCH", draft);
 assert.ok((await playing()).includes(campaignId));
+
+// A repeat hides the notice on other days, and shows it again on its own day.
+const today = new Date().getUTCDay() || 7;
+const onDays = (days) => ({ ...draft, content: { ...content, timezone: "UTC", repeat: { days, from: "00:00", until: "23:59" } } });
+await request(publish, "PATCH", onDays([today % 7 + 1]));
+assert.ok(!(await playing()).includes(campaignId), "A repeating notice played on the wrong day");
+// Nothing shows in the last minute of the day.
+if (new Date().toISOString().slice(11, 16) < "23:58") {
+  await request(publish, "PATCH", onDays([today]));
+  assert.ok((await playing()).includes(campaignId), "A repeating notice is missing on its day");
+}
+await request(publish, "PATCH", onDays([]), 400);
+await request(publish, "PATCH", draft);
+assert.ok((await playing()).includes(campaignId));
 const library = await (await fetch(`${base}/studio/campaigns?view=library`, { headers: { cookie } })).text();
 assert.match(library, /Search files by title or campaign/);
 assert.match(library, /Used in “/, "The library does not say which campaign uses a file");
@@ -124,4 +138,4 @@ cookie = "";
 assert.equal((await request(active)).configVersion, initial.configVersion, "Another visitor saw the changes");
 cookie = "campussign-demo-v1=corrupt";
 assert.equal((await request(active)).configVersion, initial.configVersion);
-console.log("Demo playback, publishing, scheduling, ordering, take down, deletion, phone pages and browser isolation passed.");
+console.log("Demo playback, publishing, scheduling, repeats, ordering, take down, deletion, phone pages and browser isolation passed.");

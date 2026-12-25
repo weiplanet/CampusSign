@@ -1,4 +1,5 @@
 import "server-only";
+import { nextShowing, repeatFromRow, type WeeklyRepeat } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
 import { screenFromRow } from "@/lib/screen-status";
@@ -16,6 +17,7 @@ export type ScreenRotationItem = {
   startsAt: string | null;
   endsAt: string | null;
   timezone: string;
+  repeat: WeeklyRepeat | null;
   position: number;
   slideCount: number;
   durationSeconds: number;
@@ -43,6 +45,9 @@ type CampaignRow = {
   priority: number;
   starts_at: string | null;
   ends_at: string | null;
+  repeat_days: number[] | null;
+  repeat_from: string | null;
+  repeat_until: string | null;
   display_duration_seconds: number;
   media_duration_seconds: number | null;
   media_assets: { kind: "image" | "video" | "document"; title: string; media_asset_pages: Array<{ page_number: number }> } | null;
@@ -75,6 +80,9 @@ const rotationSelect = `
       priority,
       starts_at,
       ends_at,
+      repeat_days,
+      repeat_from,
+      repeat_until,
       display_duration_seconds,
       media_duration_seconds,
       media_assets (kind,title,media_asset_pages(page_number)),
@@ -83,13 +91,16 @@ const rotationSelect = `
   )
 `;
 
-function rotationState(campaign: Pick<CampaignRow, "status" | "starts_at" | "ends_at">, now: number): RotationState {
+function rotationState(campaign: Pick<CampaignRow, "status" | "starts_at" | "ends_at" | "timezone">, repeat: WeeklyRepeat | null, now: number): RotationState {
   if (campaign.status !== "published") return "inactive";
   const startsAt = campaign.starts_at ? Date.parse(campaign.starts_at) : Number.NaN;
   const endsAt = campaign.ends_at ? Date.parse(campaign.ends_at) : Number.NaN;
   if (Number.isFinite(startsAt) && startsAt > now) return "scheduled";
   if (Number.isFinite(endsAt) && endsAt <= now) return "expired";
-  return Number.isFinite(startsAt) && Number.isFinite(endsAt) ? "live" : "inactive";
+  if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt)) return "inactive";
+  if (!repeat) return "live";
+  const next = nextShowing({ startsAt: campaign.starts_at, endsAt: campaign.ends_at, timezone: campaign.timezone, repeat }, new Date(now));
+  return !next ? "expired" : next.getTime() > now ? "scheduled" : "live";
 }
 
 function mapRotation(row: PlaylistRow, now = Date.now()): ScreenRotation {
@@ -105,16 +116,18 @@ function mapRotation(row: PlaylistRow, now = Date.now()): ScreenRotation {
         ? variants.length * campaign.display_duration_seconds
         : (campaign.media_duration_seconds ?? campaign.display_duration_seconds) * pageCount;
       const urgencyValue = campaign.urgency;
+      const repeat = repeatFromRow(campaign);
       return [{
         id: item.id,
         campaignId: campaign.id,
         title: campaign.title,
         kind,
         urgency: urgencyValue === "important" || urgencyValue === "emergency" ? urgencyValue : "normal",
-        state: rotationState(campaign, now),
+        state: rotationState(campaign, repeat, now),
         startsAt: campaign.starts_at,
         endsAt: campaign.ends_at,
         timezone: campaign.timezone,
+        repeat,
         position: item.position,
         slideCount: kind === "text" ? variants.length : pageCount,
         durationSeconds,
@@ -147,9 +160,9 @@ export function demoRotation(demo: Awaited<ReturnType<typeof getDemo>>, screen: 
     const asset = demo.assets.find((a) => a.id === assetId);
     const slideCount = asset ? asset.pageCount || 1 : content.copyBlocks.length;
     return {
-      id, campaignId: id, title: content.title, urgency: content.urgency, timezone: content.timezone,
+      id, campaignId: id, title: content.title, urgency: content.urgency, timezone: content.timezone, repeat: content.repeat,
       startsAt: content.startsAt, endsAt: content.endsAt, kind: asset?.kind ?? "text",
-      state: rotationState({ status: "published", starts_at: content.startsAt, ends_at: content.endsAt }, now),
+      state: rotationState({ status: "published", starts_at: content.startsAt, ends_at: content.endsAt, timezone: content.timezone }, content.repeat, now),
       slideCount, durationSeconds: content.displayDurationSeconds * slideCount, position: index + 1,
       languages: content.copyBlocks.map((b) => b.languageName),
     };

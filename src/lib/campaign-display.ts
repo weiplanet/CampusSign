@@ -1,8 +1,16 @@
 import type { CampaignSummary } from "@/lib/studio-data";
+import { nextShowing, type CampaignSchedule, type WeeklyRepeat } from "./campaign-schedule.ts";
 
-export function campaignDisplayState(campaign: Pick<CampaignSummary, "status" | "startsAt" | "endsAt">, now: Date) {
+type Scheduled = CampaignSchedule & Pick<CampaignSummary, "status">;
+
+export function campaignDisplayState(campaign: Scheduled, now: Date) {
   if (campaign.status === "expired" || (campaign.endsAt && new Date(campaign.endsAt) <= now)) return { key: "expired", label: "Expired" };
   if (campaign.status === "published" && campaign.startsAt && new Date(campaign.startsAt) > now) return { key: "scheduled", label: "Scheduled" };
+  if (campaign.status === "published" && campaign.repeat) {
+    const next = nextShowing(campaign, now);
+    if (!next) return { key: "expired", label: "Expired" };
+    if (next > now) return { key: "scheduled", label: "Scheduled" };
+  }
   if (campaign.status === "published") return { key: "live", label: "Live" };
   if (campaign.status === "approved") return { key: "approved", label: "Approved" };
   return { key: "draft", label: "Draft" };
@@ -21,7 +29,7 @@ export type CampaignReach = {
  * while the campaign is live: a draft reaching nobody is not news.
  */
 export function campaignReach(
-  campaign: Pick<CampaignSummary, "status" | "startsAt" | "endsAt" | "targetScreenIds">,
+  campaign: Scheduled & Pick<CampaignSummary, "targetScreenIds">,
   screens: { id: string; status: "online" | "offline" | "unpaired" }[],
   now: Date,
 ): CampaignReach | null {
@@ -40,11 +48,12 @@ export function campaignReachNote(reach: CampaignReach | null): string | null {
   return `Reaching ${reach.reaching} of ${reach.targets} screens; ${reach.dark === 1 ? "one is dark" : `${reach.dark} are dark`}`;
 }
 
-/** The scheduled campaign that starts soonest, for "nothing is on air yet" copy. */
-export function nextScheduledCampaign<T extends Pick<CampaignSummary, "status" | "startsAt" | "endsAt">>(campaigns: T[], now: Date): T | undefined {
+/** The scheduled campaign that shows soonest, for "nothing is on air yet" copy. */
+export function nextScheduledCampaign<T extends Scheduled>(campaigns: T[], now: Date): T | undefined {
   return campaigns
     .filter((campaign) => campaign.startsAt && campaignDisplayState(campaign, now).key === "scheduled")
-    .sort((a, b) => Date.parse(a.startsAt ?? "") - Date.parse(b.startsAt ?? ""))[0];
+    .map((campaign) => ({ campaign, at: nextShowing(campaign, now)?.getTime() ?? Date.parse(campaign.startsAt ?? "") }))
+    .sort((a, b) => a.at - b.at)[0]?.campaign;
 }
 
 const rotationKindLabels = { text: "Announcement", image: "Image", video: "Video", document: "PDF" } as const;
@@ -67,10 +76,22 @@ export function rotationStateLabel(state: keyof typeof rotationStateLabels) {
   return rotationStateLabels[state];
 }
 
-export function formatCampaignTime(campaign: Pick<CampaignSummary, "startsAt" | "endsAt">, timeZone: string) {
+export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+/** Such as "Mon, Wed, 8:00 a.m. – 9:00 a.m.". The hours are local to the campaign's timezone. */
+export function formatRepeat({ days, from, until }: WeeklyRepeat) {
+  const time = new Intl.DateTimeFormat("en-CA", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+  const clock = (value: string) => time.format(new Date(`1970-01-01T${value}:00Z`));
+  const chosen = days.toSorted((a, b) => a - b);
+  const names = chosen.length === 7 ? "Every day" : chosen.join() === "1,2,3,4,5" ? "Weekdays" : chosen.map((day) => weekdays[day - 1].slice(0, 3)).join(", ");
+  return `${names}, ${clock(from)} – ${clock(until)}`;
+}
+
+export function formatCampaignTime(campaign: CampaignSchedule, timeZone: string) {
   if (!campaign.startsAt) return "Timing not set";
   const formatter = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone });
   const start = formatter.format(new Date(campaign.startsAt));
-  if (!campaign.endsAt) return `Starts ${start}`;
-  return `${start} – ${formatter.format(new Date(campaign.endsAt))}`;
+  const run = campaign.endsAt ? `${start} – ${formatter.format(new Date(campaign.endsAt))}` : `Starts ${start}`;
+  if (!campaign.repeat) return run;
+  return `${formatRepeat(campaign.repeat)}${campaign.timezone === timeZone ? "" : ` (${campaign.timezone})`} · ${run}`;
 }

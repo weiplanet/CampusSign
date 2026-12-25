@@ -1,3 +1,14 @@
+/** Days are 1 for Monday to 7 for Sunday. Times are local, such as "08:30". */
+export type WeeklyRepeat = { days: number[]; from: string; until: string };
+
+export type CampaignSchedule = {
+  startsAt: string | null;
+  endsAt: string | null;
+  timezone: string;
+  /** Null shows the campaign from its start to its end without a break. */
+  repeat: WeeklyRepeat | null;
+};
+
 type ZonedDateTimeParts = {
   year: number;
   month: number;
@@ -67,4 +78,57 @@ export function zonedDateTimeLocalToIso(value: string, timeZone: string) {
 
   const isoValue = new Date(instant).toISOString();
   return toZonedDateTimeLocal(isoValue, timeZone) === value ? isoValue : null;
+}
+
+const localTime = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Why a repeat cannot be saved, or null when it can. */
+export function repeatProblem(value: unknown): string | null {
+  if (value === null) return null;
+  const { days, from, until } = (typeof value === "object" ? value : {}) as Partial<Record<keyof WeeklyRepeat, unknown>>;
+  if (!Array.isArray(days) || !days.every((day) => Number.isInteger(day) && day >= 1 && day <= 7) || new Set(days).size !== days.length) return "The repeat days are invalid.";
+  if (!days.length) return "Choose at least one day.";
+  if (typeof from !== "string" || typeof until !== "string" || !localTime.test(from) || !localTime.test(until)) return "Choose a time to show from and until.";
+  if (until <= from) return "The “until” time must be later the same day.";
+  return null;
+}
+
+/** When the campaign is next on screens: `now` itself while it is showing, or null when it never will be again. */
+export function nextShowing({ startsAt, endsAt, timezone, repeat }: CampaignSchedule, now: Date): Date | null {
+  if (!startsAt || !endsAt) return null;
+  const earliest = Math.max(Date.parse(startsAt), now.getTime());
+  const end = Date.parse(endsAt);
+  if (!(earliest < end)) return null;
+  if (!repeat) return new Date(earliest);
+
+  const [date, time] = toZonedDateTimeLocal(new Date(earliest).toISOString(), timezone).split("T");
+  if (!time) return null;
+  for (let offset = 0; offset <= 14; offset += 1) {
+    const day = new Date(Date.parse(`${date}T00:00:00Z`) + offset * 86_400_000);
+    if (!repeat.days.includes(day.getUTCDay() || 7)) continue;
+    if (offset === 0 && time >= repeat.until) continue;
+    if (offset === 0 && time >= repeat.from) return new Date(earliest);
+    const opens = zonedDateTimeLocalToIso(`${day.toISOString().slice(0, 10)}T${repeat.from}`, timezone);
+    // Null when clocks skip that time, so two weeks are searched.
+    if (opens) return Date.parse(opens) < end ? new Date(opens) : null;
+  }
+  return null;
+}
+
+/** True when publishing this would put it on no screen, now or later. */
+export function neverShows(schedule: CampaignSchedule, now: Date = new Date()) {
+  return hasEnded(schedule.endsAt, now)
+    || Boolean(schedule.repeat && schedule.startsAt && schedule.endsAt && !nextShowing(schedule, now));
+}
+
+type RepeatRow = { repeat_days: number[] | null; repeat_from: string | null; repeat_until: string | null };
+
+/** The database returns times with seconds. */
+export function repeatFromRow(row: RepeatRow): WeeklyRepeat | null {
+  if (!row.repeat_days || !row.repeat_from || !row.repeat_until) return null;
+  return { days: row.repeat_days, from: row.repeat_from.slice(0, 5), until: row.repeat_until.slice(0, 5) };
+}
+
+export function repeatArguments(repeat: WeeklyRepeat | null) {
+  return { campaign_repeat_days: repeat?.days ?? null, campaign_repeat_from: repeat?.from ?? null, campaign_repeat_until: repeat?.until ?? null };
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { duplicateCampaignContent } from "@/lib/campaign-content";
+import { repeatArguments } from "@/lib/campaign-schedule";
 import { saveDemoCampaign } from "@/lib/demo-session";
 import { getCampaignDetail } from "@/lib/studio-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -29,6 +30,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ ca
     campaign_timezone: content.timezone,
     campaign_starts_at: content.startsAt,
     campaign_ends_at: content.endsAt,
+    ...repeatArguments(content.repeat),
     display_seconds: content.displayDurationSeconds,
     copy_blocks: content.copyBlocks,
     target_screen_ids: campaign.selectedScreenIds,

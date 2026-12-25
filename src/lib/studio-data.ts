@@ -1,5 +1,6 @@
 import "server-only";
 import type { CampaignContent, SupportedLanguageCode } from "@/lib/campaign-content";
+import { repeatFromRow, type CampaignSchedule } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
 import { parseNoticeTemplate, type NoticeTemplate } from "@/lib/notice-templates";
@@ -8,13 +9,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type AppRole = "owner" | "admin" | "editor" | "viewer";
 
-export type CampaignSummary = {
+export type CampaignSummary = CampaignSchedule & {
   id: string;
   title: string;
   urgency: "normal" | "important" | "emergency";
   status: "draft" | "approved" | "published" | "expired";
-  startsAt: string | null;
-  endsAt: string | null;
   createdAt: string;
   targetCount: number;
   targetScreenIds: string[];
@@ -30,6 +29,10 @@ type CampaignRow = {
   status: CampaignSummary["status"];
   starts_at: string | null;
   ends_at: string | null;
+  timezone: string;
+  repeat_days: number[] | null;
+  repeat_from: string | null;
+  repeat_until: string | null;
   created_at: string;
   updated_at: string;
   media_asset_id: string | null;
@@ -54,7 +57,7 @@ export async function getStudioCampaigns(tenantId: string, limit = 8) {
 
   const { data, error } = await supabase
     .from("campaigns")
-    .select("id,title,urgency,status,starts_at,ends_at,created_at,updated_at,media_asset_id")
+    .select("id,title,urgency,status,starts_at,ends_at,timezone,repeat_days,repeat_from,repeat_until,created_at,updated_at,media_asset_id")
     .eq("tenant_id", tenantId)
     .order("updated_at", { ascending: false })
     .limit(limit);
@@ -97,6 +100,8 @@ export async function getStudioCampaigns(tenantId: string, limit = 8) {
       status: row.status,
       startsAt: row.starts_at,
       endsAt: row.ends_at,
+      timezone: row.timezone,
+      repeat: repeatFromRow(row),
       createdAt: row.created_at,
       targetCount: screenIds.length,
       targetScreenIds: screenIds,
@@ -155,7 +160,7 @@ export async function getCampaignDetail(tenantId: string, campaignId: string) {
 
   const [{ data: authData }, { data: row, error: campaignError }] = await Promise.all([
     supabase.auth.getUser(),
-    supabase.from("campaigns").select("id,tenant_id,title,urgency,timezone,display_duration_seconds,status,starts_at,ends_at").eq("tenant_id", tenantId).eq("id", campaignId).maybeSingle(),
+    supabase.from("campaigns").select("id,tenant_id,title,urgency,timezone,display_duration_seconds,status,starts_at,ends_at,repeat_days,repeat_from,repeat_until").eq("tenant_id", tenantId).eq("id", campaignId).maybeSingle(),
   ]);
   if (campaignError) return { campaign: null as CampaignDetail | null, error: campaignError.message };
   if (!row) return { campaign: null as CampaignDetail | null, error: null };
@@ -176,6 +181,7 @@ export async function getCampaignDetail(tenantId: string, campaignId: string) {
     displayDurationSeconds: row.display_duration_seconds,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
+    repeat: repeatFromRow(row),
     copyBlocks: (variants ?? []).map((variant) => ({
       languageCode: variant.language_code as SupportedLanguageCode,
       languageName: variant.language_name,

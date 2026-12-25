@@ -6,13 +6,14 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
 import { CampaignCopyBlocks } from "@/components/campaign-copy-blocks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RepeatFields } from "@/components/repeat-fields";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { ScreenTargets } from "@/components/screen-targets";
 import { CampaignSlidePreview } from "@/components/campaign-slide-preview";
 import { TemplatePicker } from "@/components/template-picker";
 import { createDraftCampaignContent, type CampaignContent, type SupportedLanguageCode } from "@/lib/campaign-content";
 import { urgencyLabel } from "@/lib/campaign-display";
-import { toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
+import { repeatProblem, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 import { applyNoticeTemplate, type NoticeTemplate } from "@/lib/notice-templates";
 
@@ -36,7 +37,7 @@ export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageC
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const campusCount = new Set(screens.map((screen) => screen.campus)).size;
-  const isComplete = content.title.trim().length > 0 && content.copyBlocks.every((block) => block.headline.trim().length > 0 && block.body.trim().length > 0);
+  const isComplete = content.title.trim().length > 0 && content.copyBlocks.every((block) => block.headline.trim().length > 0 && block.body.trim().length > 0) && !repeatProblem(content.repeat);
 
   function fillFromTemplate(template: NoticeTemplate) {
     const after = applyNoticeTemplate(content, template);
@@ -95,6 +96,7 @@ export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageC
           <label>Starts<input type="datetime-local" value={toZonedDateTimeLocal(content.startsAt, content.timezone)} onChange={(event) => updateSchedule("startsAt", event.target.value)} /></label>
           <label>Ends<input type="datetime-local" value={toZonedDateTimeLocal(content.endsAt, content.timezone)} onChange={(event) => updateSchedule("endsAt", event.target.value)} /></label>
         </div>
+        <RepeatFields repeat={content.repeat} timezone={content.timezone} onChange={(repeat) => setContent((current) => ({ ...current, repeat }))} />
         {scheduleError ? <div className="generation-error" role="alert"><strong>Invalid campaign time</strong><span>{scheduleError}</span></div> : null}
         {error ? <div className="generation-error" role="alert"><strong>Draft not saved</strong><span>{error}</span></div> : null}
 

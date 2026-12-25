@@ -3,8 +3,8 @@ import test from "node:test";
 import { campaignReach, campaignReachNote } from "../src/lib/campaign-display.ts";
 
 const now = new Date("2026-12-14T18:00:00.000Z");
-const live = { status: "published" as const, startsAt: "2026-12-13T18:00:00.000Z", endsAt: "2026-12-20T18:00:00.000Z" };
-const draft = { status: "draft" as const, startsAt: null, endsAt: null };
+const live = { status: "published" as const, startsAt: "2026-12-13T18:00:00.000Z", endsAt: "2026-12-20T18:00:00.000Z", timezone: "UTC", repeat: null };
+const draft = { status: "draft" as const, startsAt: null, endsAt: null, timezone: "UTC", repeat: null };
 
 const screens = [
   { id: "a", status: "online" as const },

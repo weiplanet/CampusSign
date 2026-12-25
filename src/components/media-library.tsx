@@ -22,7 +22,8 @@ import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { campaignDisplayState, rotationKindLabel, urgencyLabel } from "@/lib/campaign-display";
-import { hasEnded, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
+import { hasEnded, neverShows, repeatProblem, toZonedDateTimeLocal, zonedDateTimeLocalToIso, type WeeklyRepeat } from "@/lib/campaign-schedule";
+import { RepeatFields } from "@/components/repeat-fields";
 import { screenStatusLabel } from "@/lib/screen-status";
 import type { Screen } from "@/lib/demo-data";
 import type { EditableMediaCampaign, MediaAsset } from "@/lib/media-data";
@@ -99,6 +100,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
   const [timezone, setTimezone] = useState(initialTimezone);
   const [startsAt, setStartsAt] = useState(() => initialCampaign ? toZonedDateTimeLocal(initialCampaign.startsAt, initialTimezone) : wallTimeFromNow(0, defaultTimezone));
   const [endsAt, setEndsAt] = useState(() => initialCampaign ? toZonedDateTimeLocal(initialCampaign.endsAt, initialTimezone) : wallTimeFromNow(24, defaultTimezone));
+  const [repeat, setRepeat] = useState<WeeklyRepeat | null>(initialCampaign?.repeat ?? null);
   const [duration, setDuration] = useState(initialCampaign?.displayDurationSeconds ?? 12);
   const [selectedScreenIds, setSelectedScreenIds] = useState<string[]>(initialCampaign?.screenIds ?? []);
   const firstScreen = screens.find((screen) => screen.id === selectedScreenIds[0]);
@@ -106,9 +108,11 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduledCampaignId, setScheduledCampaignId] = useState<string | null>(null);
   const [isScheduling, startScheduling] = useTransition();
-  // The past end time a publisher has been warned about. Changing it warns again.
-  const [warnedEnd, setWarnedEnd] = useState<string | null>(null);
-  const endedWarning = warnedEnd !== null && warnedEnd === zonedDateTimeLocalToIso(endsAt, timezone);
+  // The schedule a publisher has been warned will not show. Changing it warns again.
+  const scheduleKey = JSON.stringify([startsAt, endsAt, timezone, repeat]);
+  const [warnedSchedule, setWarnedSchedule] = useState<string | null>(null);
+  const endedWarning = warnedSchedule === scheduleKey;
+  const pastEnd = hasEnded(zonedDateTimeLocalToIso(endsAt, timezone));
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<MediaKindFilter>("all");
   const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
@@ -253,11 +257,12 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
     setTimezone(defaultTimezone);
     setStartsAt(wallTimeFromNow(0, defaultTimezone));
     setEndsAt(wallTimeFromNow(24, defaultTimezone));
+    setRepeat(null);
     setDuration(asset.kind === "video" ? 60 : 12);
     setSelectedScreenIds([]);
     setScheduleError(null);
     setScheduledCampaignId(null);
-    setWarnedEnd(null);
+    setWarnedSchedule(null);
   }
 
   function closeScheduler() {
@@ -281,9 +286,9 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
       setScheduleError("Select at least one screen.");
       return;
     }
-    if (hasEnded(endTimestamp) && !endedWarning) {
+    if (neverShows({ startsAt: startTimestamp, endsAt: endTimestamp, timezone, repeat }) && !endedWarning) {
       setScheduleError(null);
-      setWarnedEnd(endTimestamp);
+      setWarnedSchedule(scheduleKey);
       return;
     }
 
@@ -301,6 +306,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
           timezone,
           startsAt: startTimestamp,
           endsAt: endTimestamp,
+          repeat,
           displayDurationSeconds: duration,
           screenIds: selectedScreenIds,
         }),
@@ -434,6 +440,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
                   {[...new Set([defaultTimezone, initialTimezone, "UTC", ...Intl.supportedValuesOf("timeZone")])].map((zone) => <option key={zone}>{zone}</option>)}
                 </select>
               </Field>
+              <RepeatFields repeat={repeat} timezone={timezone} onChange={setRepeat} />
             </div>
             <FieldSet className="media-screen-picker">
               <FieldLegend>{selectedScreenIds.length} target screen{selectedScreenIds.length === 1 ? "" : "s"}</FieldLegend>
@@ -442,9 +449,9 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
             </FieldSet>
           </div>
           {scheduleError ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>Campaign not {editingPublished ? "updated" : "scheduled"}</strong><span>{scheduleError}</span></div> : null}
-          {endedWarning && !scheduledCampaignId ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>This end time has already passed</strong><span>{editingPublished ? "Saving takes this campaign off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or schedule it anyway."}</span></div> : null}
-          {scheduledCampaignId ? <div ref={scrollToMessage} className="publish-success" role="status"><strong>Campaign {editingPublished ? "updated" : "scheduled"}</strong><span>{endedWarning ? "The end time has passed, so no screen will show it." : "The selected screens will use it during this time window."}</span>{firstScreen && !endedWarning ? <Link href={firstScreen.phoneSlug ? `/s/${firstScreen.phoneSlug}` : `/player/${firstScreen.id}`} target="_blank">{firstScreen.phoneSlug ? "Open phone page" : "Open player"} <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
-          <DialogFooter className="media-schedule-actions">{editingCampaignId && initialCampaign ? <CampaignActions campaignId={editingCampaignId} title={initialCampaign.title} onScreens={["live", "scheduled"].includes(campaignDisplayState(initialCampaign, new Date()).key)} isMedia canManage={canSchedule} /> : null}<Button variant="outline" size="lg" type="button" disabled={isScheduling} onClick={closeScheduler}>Cancel</Button><Button className="async-action" size="lg" type="button" disabled={isScheduling || Boolean(scheduledCampaignId)} onClick={schedule}>{isScheduling ? <><i className="spinner" /> {editingPublished ? "Saving…" : "Scheduling…"}</> : scheduledCampaignId ? (editingPublished ? "Saved" : "Scheduled") : endedWarning ? (editingPublished ? "Save anyway" : "Schedule anyway") : (editingPublished ? "Save campaign" : "Schedule campaign")}</Button></DialogFooter>
+          {endedWarning && !scheduledCampaignId ? <div ref={scrollToMessage} className="generation-error" role="alert"><strong>{pastEnd ? "This end time has already passed" : "This campaign would never show"}</strong><span>{!pastEnd ? "Its repeat days and times do not come up again before it ends. Change them or the dates, or save it anyway." : editingPublished ? "Saving takes this campaign off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or schedule it anyway."}</span></div> : null}
+          {scheduledCampaignId ? <div ref={scrollToMessage} className="publish-success" role="status"><strong>Campaign {editingPublished ? "updated" : "scheduled"}</strong><span>{endedWarning ? `${pastEnd ? "The end time has passed" : "Its repeat does not come up before it ends"}, so no screen will show it.` : "The selected screens will use it during this time window."}</span>{firstScreen && !endedWarning ? <Link href={firstScreen.phoneSlug ? `/s/${firstScreen.phoneSlug}` : `/player/${firstScreen.id}`} target="_blank">{firstScreen.phoneSlug ? "Open phone page" : "Open player"} <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
+          <DialogFooter className="media-schedule-actions">{editingCampaignId && initialCampaign ? <CampaignActions campaignId={editingCampaignId} title={initialCampaign.title} onScreens={["live", "scheduled"].includes(campaignDisplayState(initialCampaign, new Date()).key)} isMedia canManage={canSchedule} /> : null}<Button variant="outline" size="lg" type="button" disabled={isScheduling} onClick={closeScheduler}>Cancel</Button><Button className="async-action" size="lg" type="button" disabled={isScheduling || Boolean(scheduledCampaignId) || Boolean(repeatProblem(repeat))} onClick={schedule}>{isScheduling ? <><i className="spinner" /> {editingPublished ? "Saving…" : "Scheduling…"}</> : scheduledCampaignId ? (editingPublished ? "Saved" : "Scheduled") : endedWarning ? (editingPublished ? "Save anyway" : "Schedule anyway") : (editingPublished ? "Save campaign" : "Schedule campaign")}</Button></DialogFooter>
         </DialogContent>
       </Dialog> : null}
     </div>
