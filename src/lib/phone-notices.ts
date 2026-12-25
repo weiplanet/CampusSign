@@ -1,8 +1,18 @@
 import { supportedLanguages, type CampaignContent, type SupportedLanguageCode } from "./campaign-content.ts";
 
+export type PhoneMedia = {
+  /** The campaign title. Media has no other words to show. */
+  title: string;
+  kind: "image" | "video" | "document";
+  /** Null for a PDF, which is shown as its pages. */
+  url: string | null;
+  pages: { url: string; width: number; height: number }[];
+};
+
 export type PhoneNotice = {
   urgency: CampaignContent["urgency"];
   variants: { languageCode: SupportedLanguageCode; headline: string; body: string }[];
+  media?: PhoneMedia | null;
 };
 
 export type PhonePage = {
@@ -13,18 +23,18 @@ export type PhonePage = {
 };
 
 /** The few words the page adds around the school's own copy. */
-export const phoneWords: Record<SupportedLanguageCode, { empty: string; failed: string; important: string; emergency: string }> = {
-  en: { empty: "No notices right now.", failed: "Notices could not be loaded. Try again soon.", important: "Important", emergency: "Emergency" },
-  fr: { empty: "Aucun avis pour le moment.", failed: "Impossible de charger les avis. Réessayez bientôt.", important: "Important", emergency: "Urgence" },
-  es: { empty: "No hay avisos por ahora.", failed: "No se pudieron cargar los avisos. Inténtalo de nuevo pronto.", important: "Importante", emergency: "Emergencia" },
-  "zh-Hans": { empty: "目前没有通知。", failed: "无法加载通知，请稍后再试。", important: "重要", emergency: "紧急" },
-  "zh-Hant": { empty: "目前沒有通知。", failed: "無法載入通知，請稍後再試。", important: "重要", emergency: "緊急" },
-  pa: { empty: "ਇਸ ਵੇਲੇ ਕੋਈ ਸੂਚਨਾ ਨਹੀਂ ਹੈ।", failed: "ਸੂਚਨਾਵਾਂ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀਆਂ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।", important: "ਮਹੱਤਵਪੂਰਨ", emergency: "ਐਮਰਜੈਂਸੀ" },
-  tl: { empty: "Walang abiso sa ngayon.", failed: "Hindi ma-load ang mga abiso. Subukan muli mamaya.", important: "Mahalaga", emergency: "Emerhensiya" },
-  ar: { empty: "لا توجد إشعارات حاليًا.", failed: "تعذر تحميل الإشعارات. حاول مرة أخرى قريبًا.", important: "مهم", emergency: "طارئ" },
-  ko: { empty: "현재 공지가 없습니다.", failed: "공지를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.", important: "중요", emergency: "긴급" },
-  ja: { empty: "現在お知らせはありません。", failed: "お知らせを読み込めませんでした。しばらくしてからもう一度お試しください。", important: "重要", emergency: "緊急" },
-  vi: { empty: "Hiện không có thông báo nào.", failed: "Không thể tải thông báo. Vui lòng thử lại sau.", important: "Quan trọng", emergency: "Khẩn cấp" },
+export const phoneWords: Record<SupportedLanguageCode, { empty: string; failed: string; important: string; emergency: string; pages: string }> = {
+  en: { empty: "No notices right now.", failed: "Notices could not be loaded. Try again soon.", important: "Important", emergency: "Emergency", pages: "Show all pages" },
+  fr: { empty: "Aucun avis pour le moment.", failed: "Impossible de charger les avis. Réessayez bientôt.", important: "Important", emergency: "Urgence", pages: "Afficher toutes les pages" },
+  es: { empty: "No hay avisos por ahora.", failed: "No se pudieron cargar los avisos. Inténtalo de nuevo pronto.", important: "Importante", emergency: "Emergencia", pages: "Mostrar todas las páginas" },
+  "zh-Hans": { empty: "目前没有通知。", failed: "无法加载通知，请稍后再试。", important: "重要", emergency: "紧急", pages: "显示所有页面" },
+  "zh-Hant": { empty: "目前沒有通知。", failed: "無法載入通知，請稍後再試。", important: "重要", emergency: "緊急", pages: "顯示所有頁面" },
+  pa: { empty: "ਇਸ ਵੇਲੇ ਕੋਈ ਸੂਚਨਾ ਨਹੀਂ ਹੈ।", failed: "ਸੂਚਨਾਵਾਂ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀਆਂ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।", important: "ਮਹੱਤਵਪੂਰਨ", emergency: "ਐਮਰਜੈਂਸੀ", pages: "ਸਾਰੇ ਪੰਨੇ ਦਿਖਾਓ" },
+  tl: { empty: "Walang abiso sa ngayon.", failed: "Hindi ma-load ang mga abiso. Subukan muli mamaya.", important: "Mahalaga", emergency: "Emerhensiya", pages: "Ipakita ang lahat ng pahina" },
+  ar: { empty: "لا توجد إشعارات حاليًا.", failed: "تعذر تحميل الإشعارات. حاول مرة أخرى قريبًا.", important: "مهم", emergency: "طارئ", pages: "عرض كل الصفحات" },
+  ko: { empty: "현재 공지가 없습니다.", failed: "공지를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.", important: "중요", emergency: "긴급", pages: "모든 페이지 보기" },
+  ja: { empty: "現在お知らせはありません。", failed: "お知らせを読み込めませんでした。しばらくしてからもう一度お試しください。", important: "重要", emergency: "緊急", pages: "すべてのページを表示" },
+  vi: { empty: "Hiện không có thông báo nào.", failed: "Không thể tải thông báo. Vui lòng thử lại sau.", important: "Quan trọng", emergency: "Khẩn cấp", pages: "Hiển thị tất cả các trang" },
 };
 
 function supportedCode(tag: string): SupportedLanguageCode | null {

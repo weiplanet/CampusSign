@@ -78,9 +78,9 @@ function seedCampaigns(now: number): DemoCampaign[] {
     { languageCode: "fr", languageName: "French", headline: "Rencontrez vos enseignants", body: "Rendez-vous à la bibliothèque à 18 h. Des élèves guideront les familles depuis l’entrée principale." },
     { languageCode: "zh-Hans", languageName: "Simplified Chinese", headline: "家长见面会", body: "请各位家长于下午六点到图书馆集合。学生志愿者将在学校正门迎接大家。" },
   ]);
-  add("Friday book exchange", [2, 4], 0);
-  add("Open house directions", [1, 3], 1);
-  add("After-school art club", [2, 5], 2);
+  add("Friday book exchange", [2, 4, 7], 0);
+  add("Open house directions", [1, 3, 7], 1);
+  add("After-school art club", [2, 5, 8], 2);
   add("Garden volunteers", [1, 2], [english("Help plant the school garden", "Meet by the greenhouse after lunch. Gloves and tools provided.")], -1, 12, true);
   add("Science fair registration", [3, 4], [english("Bring your experiments", "Register your team in room 12 before Friday.")], 3, 48);
   add("Library hours", [4, 8], [english("Study space open until 5", "Reserve a quiet room at the library desk.")]);

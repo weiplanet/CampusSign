@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { KeepFresh } from "@/components/keep-fresh";
+import { PhoneMediaNotice } from "@/components/phone-media-notice";
 import { WorkspaceMark } from "@/components/workspace-mark";
 import { languageDirection } from "@/lib/campaign-content";
 import { phoneLanguages, phoneVariant, phoneWords } from "@/lib/phone-notices";
@@ -28,6 +29,7 @@ export default async function SchoolNoticesPage({ params }: PhonePageProps) {
     {failed ? <p className="phone-empty" role="alert">{phoneWords[pageLanguage].failed}</p> : null}
     {page && !page.notices.length ? <p className="phone-empty">{phoneWords[pageLanguage].empty}</p> : null}
     {page?.notices.map((notice, index) => {
+      if (notice.media) return <PhoneMediaNotice key={index} media={notice.media} urgency={notice.urgency} words={phoneWords[pageLanguage]} />;
       const copy = phoneVariant(notice, languages, page.defaultLanguageCode);
       const words = phoneWords[copy.languageCode] ?? phoneWords.en;
       return <article key={index} className={`phone-notice phone-notice--${notice.urgency}`} lang={copy.languageCode} dir={languageDirection(copy.languageCode)}>
