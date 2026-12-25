@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown01Icon, ArrowRight01Icon, ArrowUp01Icon, FileImageIcon, FilePlayIcon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "@/components/app-icon";
-import { rotationKindLabel, rotationStateLabel } from "@/lib/campaign-display";
+import { formatRepeat, rotationKindLabel, rotationStateLabel } from "@/lib/campaign-display";
 import type { ScreenRotationItem } from "@/lib/screen-rotation";
 
 function formatWindow(value: string | null, timezone: string) {
@@ -56,7 +56,7 @@ export function RotationItemList({ playlistId, initialItems, canReorder, readOnl
       {items.map((item, index) => <li className="rotation-item-row" key={item.id}>
         <span className="rotation-position">{index + 1}</span>
         <div className={`rotation-kind rotation-kind--${item.kind}`}>{item.kind === "video" ? <AppIcon icon={FilePlayIcon} size={18} /> : item.kind === "image" ? <AppIcon icon={FileImageIcon} size={18} /> : item.kind === "document" ? "PDF" : "Aa"}</div>
-        <div className="rotation-item-copy"><div><strong>{item.title}</strong><span className={`campaign-state campaign-state--${item.state === "live" ? "live" : item.state === "scheduled" ? "scheduled" : "expired"}`}>{rotationStateLabel(item.state)}</span></div><p>{item.kind === "text" ? item.languages.join(" · ") : rotationKindLabel(item.kind)} · {item.slideCount} slide{item.slideCount === 1 ? "" : "s"} · {item.durationSeconds} seconds</p><small>{formatWindow(item.startsAt, timezone)} → {formatWindow(item.endsAt, timezone)}</small></div>
+        <div className="rotation-item-copy"><div><strong>{item.title}</strong><span className={`campaign-state campaign-state--${item.state === "live" ? "live" : item.state === "scheduled" ? "scheduled" : "expired"}`}>{rotationStateLabel(item.state)}</span></div><p>{item.kind === "text" ? item.languages.join(" · ") : rotationKindLabel(item.kind)} · {item.slideCount} slide{item.slideCount === 1 ? "" : "s"} · {item.durationSeconds} seconds</p><small>{item.repeat ? `${formatRepeat(item.repeat)}${item.timezone === timezone ? "" : ` (${item.timezone})`} · ` : ""}{formatWindow(item.startsAt, timezone)} → {formatWindow(item.endsAt, timezone)}</small></div>
         <div className="rotation-item-actions">
           {canReorder ? <div className="rotation-order-controls" aria-label={`Change order of ${item.title}`}>
             <button type="button" disabled={saving || index === 0} onClick={() => moveItem(index, -1)} aria-label={`Move ${item.title} up`} title="Move up"><AppIcon icon={ArrowUp01Icon} size={15} /></button>

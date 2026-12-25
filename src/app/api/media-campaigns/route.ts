@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { saveDemoCampaign } from "@/lib/demo-session";
 import type { CampaignContent } from "@/lib/campaign-content";
+import { repeatArguments, repeatProblem, type WeeklyRepeat } from "@/lib/campaign-schedule";
 
 type MediaCampaignRequest = {
   campaignId?: unknown;
@@ -12,6 +13,7 @@ type MediaCampaignRequest = {
   timezone?: unknown;
   startsAt?: unknown;
   endsAt?: unknown;
+  repeat?: unknown;
   displayDurationSeconds?: unknown;
   screenIds?: unknown;
 };
@@ -39,18 +41,20 @@ export async function POST(request: Request) {
       || typeof body.startsAt !== "string" || Number.isNaN(Date.parse(body.startsAt))
       || typeof body.endsAt !== "string" || Number.isNaN(Date.parse(body.endsAt))
       || Date.parse(body.endsAt) <= Date.parse(body.startsAt)
+      || repeatProblem(body.repeat ?? null)
       || typeof body.urgency !== "string" || !["normal", "important", "emergency"].includes(body.urgency)
       || !Number.isInteger(body.displayDurationSeconds) || Number(body.displayDurationSeconds) < 5 || Number(body.displayDurationSeconds) > 3600
       || !Array.isArray(body.screenIds) || !body.screenIds.length || !body.screenIds.every((id) => typeof id === "string" && UUID_PATTERN.test(id))) {
       return NextResponse.json({ error: "Review the campaign title, schedule, duration, and target screens." }, { status: 400 });
     }
 
+    const repeat = (body.repeat ?? null) as WeeklyRepeat | null;
     const supabase = await createSupabaseServerClient();
     if (!supabase) return saveDemoCampaign({
       id: body.campaignId, assetId: body.assetId, screenIds: body.screenIds, status: "published",
       content: {
         title: body.title.trim(), urgency: body.urgency as CampaignContent["urgency"], timezone: body.timezone,
-        startsAt: body.startsAt, endsAt: body.endsAt, displayDurationSeconds: Number(body.displayDurationSeconds), copyBlocks: [],
+        startsAt: body.startsAt, endsAt: body.endsAt, repeat, displayDurationSeconds: Number(body.displayDurationSeconds), copyBlocks: [],
       },
     });
     const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -64,6 +68,7 @@ export async function POST(request: Request) {
       campaign_timezone: body.timezone,
       campaign_starts_at: body.startsAt,
       campaign_ends_at: body.endsAt,
+      ...repeatArguments(repeat),
       display_seconds: body.displayDurationSeconds,
       target_screen_ids: body.screenIds,
     };

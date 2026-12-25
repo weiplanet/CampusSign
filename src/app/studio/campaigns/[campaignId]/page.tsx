@@ -18,7 +18,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   const { tenantId } = await getWorkspace();
   const { campaign, error } = await getCampaignDetail(tenantId, campaignId);
   if (!campaign && !error) notFound();
-  const state = campaign ? campaignDisplayState({ status: campaign.status, startsAt: campaign.content.startsAt, endsAt: campaign.content.endsAt }, new Date()) : null;
+  const state = campaign ? campaignDisplayState({ status: campaign.status, ...campaign.content }, new Date()) : null;
 
   return (
     <StudioShell active="campaigns" readOnly={campaign ? !campaign.canEdit : false} canManageUsers={campaign?.canManageUsers ?? false}>

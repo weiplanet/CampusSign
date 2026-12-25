@@ -30,7 +30,7 @@ export const getPhonePage = cache(async (slug: string): Promise<{ page: PhonePag
     const now = new Date();
     const rank = { emergency: 0, important: 1, normal: 2 };
     const notices = playlist(screen.id)
-      .filter(({ status, content }) => campaignDisplayState({ status, startsAt: content.startsAt, endsAt: content.endsAt }, now).key === "live")
+      .filter(({ status, content }) => campaignDisplayState({ status, ...content }, now).key === "live")
       .sort((a, b) => rank[a.content.urgency] - rank[b.content.urgency])
       .map(({ content, assetId }) => {
         const asset = assets.find((item) => item.id === assetId);

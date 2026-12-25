@@ -4,7 +4,6 @@ These are proposed priorities, not release commitments. See the [README](README.
 
 ## Next workflows
 
-- Schedule recurring notices around the school week.
 - Target screen groups and configure standby content.
 - Cache approved playback across restarts while respecting schedule expiry.
 

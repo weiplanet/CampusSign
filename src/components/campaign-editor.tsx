@@ -7,12 +7,13 @@ import { ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon } from "@hugeicon
 import { AppIcon } from "@/components/app-icon";
 import { CampaignCopyBlocks } from "@/components/campaign-copy-blocks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RepeatFields } from "@/components/repeat-fields";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { ScreenTargets } from "@/components/screen-targets";
 import { CampaignSlidePreview } from "@/components/campaign-slide-preview";
 import type { CampaignContent } from "@/lib/campaign-content";
 import { urgencyLabel } from "@/lib/campaign-display";
-import { hasEnded, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
+import { hasEnded, neverShows, repeatProblem, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 
 type CampaignEditorProps = {
@@ -46,9 +47,11 @@ export function CampaignEditor({ tenantId, campaignId, initialContent, initialSc
   const [success, setSuccess] = useState<"draft" | "published" | "ended" | null>(null);
   const [isPending, startTransition] = useTransition();
   const [scheduleError, setScheduleError] = useState<string | null>(null);
-  // The past end time a publisher has been warned about. Changing it warns again.
-  const [warnedEnd, setWarnedEnd] = useState<string | null>(null);
-  const endedWarning = warnedEnd !== null && warnedEnd === content.endsAt;
+  // The schedule a publisher has been warned will not show. Changing it warns again.
+  const schedule = JSON.stringify([content.startsAt, content.endsAt, content.repeat]);
+  const [warnedSchedule, setWarnedSchedule] = useState<string | null>(null);
+  const endedWarning = warnedSchedule === schedule;
+  const invalidRepeat = Boolean(repeatProblem(content.repeat));
 
   function updateContent(update: Partial<CampaignContent>) {
     setContent((current) => ({ ...current, ...update }));
@@ -91,10 +94,10 @@ export function CampaignEditor({ tenantId, campaignId, initialContent, initialSc
 
   function publishChanges() {
     setError(null);
-    const ended = hasEnded(content.endsAt);
+    const ended = neverShows(content);
     if (ended && !endedWarning) {
       setSuccess(null);
-      setWarnedEnd(content.endsAt);
+      setWarnedSchedule(schedule);
       return;
     }
     startTransition(async () => {
@@ -107,7 +110,7 @@ export function CampaignEditor({ tenantId, campaignId, initialContent, initialSc
         const body = (await response.json()) as { error?: string };
         if (!response.ok) throw new Error(body.error ?? "Campaign changes could not be published.");
         setSuccess(ended ? "ended" : "published");
-        setWarnedEnd(null);
+        setWarnedSchedule(null);
         router.refresh();
       } catch (issue) {
         setError(issue instanceof Error ? issue.message : "Campaign changes could not be published.");
@@ -131,17 +134,18 @@ export function CampaignEditor({ tenantId, campaignId, initialContent, initialSc
           <label>Starts<input type="datetime-local" value={toZonedDateTimeLocal(content.startsAt, content.timezone)} onChange={(event) => updateSchedule("startsAt", event.target.value)} /></label>
           <label>Ends<input type="datetime-local" value={toZonedDateTimeLocal(content.endsAt, content.timezone)} onChange={(event) => updateSchedule("endsAt", event.target.value)} /></label>
         </div>
+        <RepeatFields repeat={content.repeat} timezone={content.timezone} disabled={!canEdit} onChange={(repeat) => updateContent({ repeat })} />
         </fieldset>
         {scheduleError ? <div className="generation-error" role="alert"><strong>Invalid campaign time</strong><span>{scheduleError}</span></div> : null}
 
         {!canEdit ? <div className="notice notice--demo"><strong>Read-only access</strong><span>Campaign changes are disabled for this account.</span></div> : !canPublish ? <div className="generation-error"><strong>Publishing restricted</strong><span>An owner or admin must publish these changes.</span></div> : null}
         {error ? <div className="generation-error" role="alert"><strong>Changes not saved</strong><span>{error}</span></div> : null}
-        {endedWarning ? <div className="generation-error" role="alert"><strong>This notice has already ended</strong><span>{status === "published" ? "Republishing takes it off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or publish it anyway."}</span></div> : null}
-        {success === "ended" && status === "published" ? <div className="publish-success" role="status"><strong>Changes published</strong><span>The end time has passed, so no screen will show this notice.</span></div> : null}
+        {endedWarning ? <div className="generation-error" role="alert"><strong>{hasEnded(content.endsAt) ? "This notice has already ended" : "This notice would never show"}</strong><span>{!hasEnded(content.endsAt) ? "Its repeat days and times do not come up again before it ends. Change them or the dates, or publish it anyway." : status === "published" ? "Republishing takes it off its screens. To keep it playing, choose a later end time." : "No screen will show it. Choose a later end time, or publish it anyway."}</span></div> : null}
+        {success === "ended" && status === "published" ? <div className="publish-success" role="status"><strong>Changes published</strong><span>{hasEnded(content.endsAt) ? "The end time has passed" : "Its repeat does not come up before it ends"}, so no screen will show this notice.</span></div> : null}
         {success === "draft" ? <div className="publish-success" role="status"><strong>Draft saved</strong><span>Your changes remain unpublished.</span></div> : null}
         {success === "published" && status === "published" ? <div className="publish-success" role="status"><strong>Changes published</strong><span>{phonesOnly ? "Students see it the next time they open the phone page." : "Targeted players will refresh within five seconds."}</span>{firstScreen ? <Link href={firstScreen.phoneSlug ? `/s/${firstScreen.phoneSlug}` : `/player/${firstScreen.id}`} target="_blank">{firstScreen.phoneSlug ? "Open phone page" : "Open player"} <AppIcon icon={ArrowUpRight01Icon} size={14} /></Link> : null}</div> : null}
 
-        <div className="review-actions"><Link className="button button--secondary" href="/studio/campaigns"><AppIcon icon={ArrowLeft01Icon} size={15} />Campaigns</Link><div><span>{stateLabel} campaign</span>{canEdit ? <SaveTemplateDialog tenantId={tenantId} content={content} /> : null}{status !== "published" && canEdit ? <button className="button button--secondary async-action" type="button" disabled={isPending} onClick={saveDraft}>{isPending ? <><i className="spinner" /> Saving…</> : "Save draft"}</button> : null}<button className="button button--primary async-action" type="button" disabled={!canPublish || !selectedScreenIds.length || isPending} onClick={publishChanges}>{isPending ? <><i className="spinner" /> Working…</> : endedWarning ? <>Publish anyway <AppIcon icon={ArrowRight01Icon} size={15} /></> : status === "published" ? <>Save & republish <AppIcon icon={ArrowRight01Icon} size={15} /></> : <>Approve & publish <AppIcon icon={ArrowRight01Icon} size={15} /></>}</button></div></div>
+        <div className="review-actions"><Link className="button button--secondary" href="/studio/campaigns"><AppIcon icon={ArrowLeft01Icon} size={15} />Campaigns</Link><div><span>{stateLabel} campaign</span>{canEdit ? <SaveTemplateDialog tenantId={tenantId} content={content} /> : null}{status !== "published" && canEdit ? <button className="button button--secondary async-action" type="button" disabled={isPending || invalidRepeat} onClick={saveDraft}>{isPending ? <><i className="spinner" /> Saving…</> : "Save draft"}</button> : null}<button className="button button--primary async-action" type="button" disabled={!canPublish || !selectedScreenIds.length || isPending || invalidRepeat} onClick={publishChanges}>{isPending ? <><i className="spinner" /> Working…</> : endedWarning ? <>Publish anyway <AppIcon icon={ArrowRight01Icon} size={15} /></> : status === "published" ? <>Save & republish <AppIcon icon={ArrowRight01Icon} size={15} /></> : <>Approve & publish <AppIcon icon={ArrowRight01Icon} size={15} /></>}</button></div></div>
       </section>
 
       <div className="composer-side">

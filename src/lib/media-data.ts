@@ -1,4 +1,5 @@
 import "server-only";
+import { repeatFromRow, type WeeklyRepeat } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
 import { screenFromRow } from "@/lib/screen-status";
@@ -31,6 +32,7 @@ export type EditableMediaCampaign = {
   timezone: string;
   startsAt: string;
   endsAt: string;
+  repeat: WeeklyRepeat | null;
   displayDurationSeconds: number;
   screenIds: string[];
 };
@@ -107,7 +109,7 @@ export async function getEditableMediaCampaign(tenantId: string, campaignId: str
 
   const { data, error } = await supabase
     .from("campaigns")
-    .select("id,status,media_asset_id,starts_at,ends_at,media_duration_seconds,title,urgency,timezone,campaign_targets(screen_id)")
+    .select("id,status,media_asset_id,starts_at,ends_at,repeat_days,repeat_from,repeat_until,media_duration_seconds,title,urgency,timezone,campaign_targets(screen_id)")
     .eq("tenant_id", tenantId)
     .eq("id", campaignId)
     .not("media_asset_id", "is", null)
@@ -129,6 +131,7 @@ export async function getEditableMediaCampaign(tenantId: string, campaignId: str
       timezone: typeof timezone === "string" ? timezone : "America/Vancouver",
       startsAt: data.starts_at,
       endsAt: data.ends_at,
+      repeat: repeatFromRow(data),
       displayDurationSeconds: data.media_duration_seconds ?? 12,
       screenIds: (data.campaign_targets ?? []).map((target) => target.screen_id),
     },

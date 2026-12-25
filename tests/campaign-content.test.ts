@@ -22,6 +22,13 @@ test("accepts a bounded single-language campaign draft", () => {
   assert.deepEqual(parseCampaignContent(content), content);
 });
 
+test("keeps a repeat, rejects a broken one, and reads content saved before repeats", () => {
+  const repeat = { days: [1, 3], from: "08:00", until: "09:00" };
+  assert.deepEqual(parseCampaignContent({ ...filledContent(), repeat }).repeat, repeat);
+  assert.throws(() => parseCampaignContent({ ...filledContent(), repeat: { ...repeat, days: [] } }), /repeat is invalid/);
+  assert.equal(parseCampaignContent({ ...filledContent(), repeat: undefined }).repeat, null);
+});
+
 test("accepts four copy blocks", () => {
   const content = filledContent(["en", "fr", "pa", "zh-Hans"]);
   assert.equal(parseCampaignContent(content).copyBlocks.length, 4);
@@ -57,10 +64,11 @@ test("rejects a campaign without copy blocks", () => {
 });
 
 test("a duplicate keeps the copy but needs its own dates", () => {
-  const original = filledContent(["en", "fr"]);
+  const original = { ...filledContent(["en", "fr"]), repeat: { days: [1], from: "08:00", until: "09:00" } };
   const copy = duplicateCampaignContent(original);
   assert.equal(copy.title, `Copy of ${original.title}`);
   assert.deepEqual(copy.copyBlocks, original.copyBlocks);
+  assert.deepEqual(copy.repeat, original.repeat);
   assert.equal(copy.startsAt, null);
   assert.equal(copy.endsAt, null);
   assert.equal(duplicateCampaignContent(copy).title, copy.title);

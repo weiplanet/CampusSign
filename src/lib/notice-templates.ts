@@ -6,7 +6,7 @@ export type NoticeTemplate = Pick<CampaignContent, "urgency" | "displayDurationS
 export function parseNoticeTemplate(value: unknown): Omit<NoticeTemplate, "id"> {
   const input = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
   const { title, urgency, displayDurationSeconds, copyBlocks } = parseCampaignContent({
-    ...input, title: typeof input.name === "string" ? input.name.trim() : "", timezone: "UTC", startsAt: null, endsAt: null,
+    ...input, title: typeof input.name === "string" ? input.name.trim() : "", timezone: "UTC", startsAt: null, endsAt: null, repeat: null,
   });
   return { name: title, urgency, displayDurationSeconds, copyBlocks };
 }

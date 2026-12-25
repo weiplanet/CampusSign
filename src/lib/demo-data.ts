@@ -69,7 +69,7 @@ function seedCampaigns(now: number): DemoCampaign[] {
       assetId: typeof copy === "number" ? demoAssetIds[copy] : undefined,
       content: {
         title, urgency: "normal", timezone: "America/Vancouver", displayDurationSeconds: 6,
-        startsAt: at(start), endsAt: at(end), copyBlocks: typeof copy === "number" ? [] : copy,
+        startsAt: at(start), endsAt: at(end), repeat: null, copyBlocks: typeof copy === "number" ? [] : copy,
       },
     });
   }
@@ -116,6 +116,7 @@ export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {}, de
   const campaigns = [...changes.edits, ...seedCampaigns(now).filter((c) => !replaced.has(c.id))];
   const summaries = campaigns.map(({ id, status, content, screenIds, assetId, createdAt }): CampaignSummary => ({
     id, status, createdAt, title: content.title, urgency: content.urgency, startsAt: content.startsAt, endsAt: content.endsAt,
+    timezone: content.timezone, repeat: content.repeat,
     targetCount: screenIds.length, targetScreenIds: screenIds, firstScreenId: screenIds[0] ?? null,
     languageCount: content.copyBlocks.length, isMedia: Boolean(assetId),
   }));

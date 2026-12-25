@@ -360,6 +360,18 @@ input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0
 .template-picker li > button:first-child:hover { background: #f4f5f6; }
 .template-picker strong { overflow-wrap: anywhere; font-size: 14px; }
 .template-picker small { color: var(--muted); font-size: 12px; }
+.repeat-fields { display: grid; gap: 12px; margin-top: 16px; }
+.media-schedule-fields .repeat-fields { margin-top: 0; }
+.repeat-fields p { margin: 0; color: var(--muted); font-size: 13px; }
+.repeat-fields .repeat-problem { color: #863535; font-weight: 600; }
+.repeat-fields .repeat-toggle { display: flex; align-items: center; gap: 9px; width: fit-content; min-height: 32px; color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; }
+.repeat-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.repeat-days button { min-width: 48px; min-height: 40px; border: 1px solid #d5d9dc; border-radius: 8px; background: white; color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; }
+.repeat-days button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: white; }
+.repeat-days button:disabled { opacity: .6; cursor: default; }
+.repeat-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.repeat-times label { display: grid; gap: 7px; color: var(--ink-2); font-size: 13px; font-weight: 700; }
+.repeat-times input { min-width: 0; }
 .template-applied { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 .template-applied button { border: 0; background: transparent; padding: 0; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .composer-side { display: grid; align-content: start; gap: 20px; min-width: 0; }

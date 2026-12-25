@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseCampaignContent } from "@/lib/campaign-content";
+import { repeatArguments } from "@/lib/campaign-schedule";
 import { deleteDemoCampaign, saveDemoCampaign } from "@/lib/demo-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ca
       campaign_timezone: content.timezone,
       campaign_starts_at: content.startsAt,
       campaign_ends_at: content.endsAt,
+      ...repeatArguments(content.repeat),
       display_seconds: content.displayDurationSeconds,
       copy_blocks: content.copyBlocks,
       target_screen_ids: body.screenIds,

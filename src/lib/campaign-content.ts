@@ -1,3 +1,5 @@
+import { repeatProblem, type CampaignSchedule, type WeeklyRepeat } from "./campaign-schedule.ts";
+
 export const supportedLanguages = {
   en: "English",
   fr: "French",
@@ -26,13 +28,10 @@ export type CampaignCopyBlock = {
   body: string;
 };
 
-export type CampaignContent = {
+export type CampaignContent = CampaignSchedule & {
   title: string;
   urgency: "normal" | "important" | "emergency";
-  timezone: string;
   displayDurationSeconds: number;
-  startsAt: string | null;
-  endsAt: string | null;
   copyBlocks: CampaignCopyBlock[];
 };
 
@@ -62,11 +61,12 @@ export function createDraftCampaignContent(input: { timezone: string; languageCo
     displayDurationSeconds: defaultDisplayDurationSeconds,
     startsAt: null,
     endsAt: null,
+    repeat: null,
     copyBlocks: [createCampaignCopyBlock(input.languageCode)],
   };
 }
 
-/** A copy to edit and publish separately. It needs its own dates. */
+/** A copy to edit and publish separately. It needs its own dates, but keeps any repeat. */
 export function duplicateCampaignContent(content: CampaignContent): CampaignContent {
   const title = content.title.startsWith("Copy of ") ? content.title : `Copy of ${content.title}`;
   // Trim to the title limit without leaving half of an emoji behind.
@@ -81,6 +81,9 @@ export function parseCampaignFields(value: unknown, maxSeconds = 60): Omit<Campa
   if (!Number.isInteger(value.displayDurationSeconds) || Number(value.displayDurationSeconds) < 5 || Number(value.displayDurationSeconds) > maxSeconds) throw new Error("Display duration is invalid.");
   if (!isIsoDateOrNull(value.startsAt) || !isIsoDateOrNull(value.endsAt)) throw new Error("Campaign schedule is invalid.");
   if (value.startsAt && value.endsAt && Date.parse(value.endsAt) <= Date.parse(value.startsAt)) throw new Error("Campaign end time must follow its start time.");
+  // Older demo cookies have no repeat.
+  const repeat = value.repeat ?? null;
+  if (repeatProblem(repeat)) throw new Error("Campaign repeat is invalid.");
   return {
     title: value.title,
     urgency: value.urgency as CampaignContent["urgency"],
@@ -88,6 +91,7 @@ export function parseCampaignFields(value: unknown, maxSeconds = 60): Omit<Campa
     displayDurationSeconds: Number(value.displayDurationSeconds),
     startsAt: value.startsAt,
     endsAt: value.endsAt,
+    repeat: repeat as WeeklyRepeat | null,
   };
 }
 

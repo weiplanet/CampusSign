@@ -69,7 +69,7 @@ Changes are stored in a temporary browser cookie shared with the player in the s
 
 | Area | Capabilities |
 | --- | --- |
-| Campaigns | Draft multilingual notices, preview copy, set priorities, schedule publication, take down, duplicate or delete notices, and save wording as templates |
+| Campaigns | Draft multilingual notices, preview copy, set priorities, schedule publication, repeat on chosen days and hours, take down, duplicate or delete notices, and save wording as templates |
 | Student phones | Give each school a link and QR code where students read its notices in their phone's language |
 | Screens | Check recent connections, inspect rotations and reorder playlists |
 | Media | Schedule JPEG, PNG, MP4 and static PDF pages; search by title, type or campaign; preview files, see where they are used and remove unused ones in batches |
