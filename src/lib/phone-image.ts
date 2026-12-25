@@ -13,16 +13,30 @@ const retryAfterMs = 10 * 60 * 1000;
 const copies = new Map<string, Promise<Buffer<ArrayBuffer>>>();
 let lastConversion: Promise<unknown> = Promise.resolve();
 
-async function readPicture(original: Response) {
+async function readPicture(original: Response, signal: AbortSignal) {
   if (!original.ok || !original.body) throw new Error(`The original picture returned ${original.status}.`);
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of original.body) {
+  for await (const chunk of original.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>(), { signal })) {
     size += chunk.length;
     if (size > maxBytes) throw new Error("The picture file is too large.");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+
+/** Gives up on a stalled download, so it cannot hold up the pictures behind it. */
+async function download(load: () => Promise<Response>) {
+  const controller = new AbortController();
+  const stalled = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(controller.signal.reason));
+  });
+  const timer = setTimeout(() => controller.abort(new Error("The picture took too long to download.")), maxSeconds * 1000);
+  try {
+    return await Promise.race([load().then((original) => readPicture(original, controller.signal)), stalled]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function makeSmaller(picture: Buffer) {
@@ -47,17 +61,23 @@ export function phoneCopy(storagePath: string, load: () => Promise<Response>) {
   const kept = copies.get(storagePath);
   if (kept) return kept;
 
-  const copy = load().then(readPicture).then((picture) => {
-    // One at a time, so many pictures at once cannot use up memory.
-    const conversion = lastConversion.then(() => makeSmaller(picture));
-    lastConversion = conversion.catch(() => {});
-    return conversion;
+  const askedAt = Date.now();
+  let started = false;
+  // One at a time, download included, so pictures waiting their turn use no memory.
+  const copy = lastConversion.then(async () => {
+    if (Date.now() - askedAt >= maxSeconds * 1000) throw new Error("Too many pictures are waiting.");
+    started = true;
+    return makeSmaller(await download(load));
   });
+  lastConversion = copy.catch(() => {});
   copies.set(storagePath, copy);
-  // Remember a failure for a while, so a bad picture is not tried again on every visit.
-  copy.catch(() => setTimeout(() => {
-    if (copies.get(storagePath) === copy) copies.delete(storagePath);
-  }, retryAfterMs).unref());
+  copy.catch(() => {
+    const forget = () => { if (copies.get(storagePath) === copy) copies.delete(storagePath); };
+    // Remember a failure for a while, so a bad picture is not tried again on every visit.
+    // A picture that never got its turn may be fine, so the next visit can try it.
+    if (started) setTimeout(forget, retryAfterMs).unref();
+    else forget();
+  });
   const oldest = copies.keys().next().value;
   if (copies.size > maxCopies && oldest !== undefined) copies.delete(oldest);
   return copy;

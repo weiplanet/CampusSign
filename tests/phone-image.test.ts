@@ -47,6 +47,21 @@ test("other formats, oversized files and huge pictures are refused", async () =>
   assert.ok(await phoneCopy("after a failure", reply(await picture(20, 20).png().toBuffer())));
 });
 
+test("a stalled download is dropped, and pictures behind it do not wait forever", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const bytes = await picture(20, 20).png().toBuffer();
+  let behindLoads = 0;
+  const load = () => { behindLoads += 1; return reply(bytes)(); };
+  const stalled = assert.rejects(phoneCopy("stalled", async () => new Response(new ReadableStream())), /too long to download/);
+  const behind = assert.rejects(phoneCopy("behind", load), /waiting/);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(behindLoads, 0, "a waiting picture was downloaded early");
+  t.mock.timers.tick(10_000);
+  await Promise.all([stalled, behind]);
+  assert.ok(await phoneCopy("behind", load));
+  await assert.rejects(phoneCopy("stalled", load), /too long to download/);
+});
+
 test("old copies are dropped so memory stays bounded", async () => {
   const bytes = await picture(20, 20).png().toBuffer();
   let loads = 0;
