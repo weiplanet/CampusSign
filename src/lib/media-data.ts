@@ -38,8 +38,7 @@ export async function getMediaLibraryData(tenantId: string) {
     const { assets, screens } = await getDemo();
     return {
       assets,
-      // Phone pages show text notices only.
-      screens: screens.filter((screen) => !screen.phoneSlug),
+      screens,
       role: null as string | null,
       configured: false,
       error: null as string | null,
@@ -83,7 +82,7 @@ export async function getMediaLibraryData(tenantId: string) {
 
   return {
     assets,
-    screens: (screenRows ?? []).map(screenFromRow).filter((screen) => !screen.phoneSlug),
+    screens: (screenRows ?? []).map(screenFromRow),
     role: membership?.role ?? null,
     configured: true,
     error: null as string | null,

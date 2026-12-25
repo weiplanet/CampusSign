@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { streamMedia } from "@/lib/media-stream";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { authorizedPlayback } from "@/lib/player-access";
 
@@ -17,29 +18,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ scre
     ? campaign.media.pages?.find((item) => item.pageNumber === requestedPage)
     : null;
   const storagePath = page?.storagePath ?? (campaign?.media?.kind === "document" ? null : campaign?.media?.storagePath);
-  // Device signing uses a privileged client. Never trust an arbitrary path from editable metadata.
-  if (!campaign || typeof storagePath !== "string" || !storagePath.startsWith(`${access.tenantId}/`)
-    || !storagePath.split("/").every((part) => /^[a-zA-Z0-9._-]+$/.test(part) && part !== "." && part !== "..")) {
-    return NextResponse.json({ error: "Active media not found." }, { status: 404 });
-  }
+  if (!campaign) return NextResponse.json({ error: "Active media not found." }, { status: 404 });
 
-  const { data: signedData, error: signedError } = await access.supabase.storage.from("campaign-media").createSignedUrl(storagePath, 60);
-  if (signedError || !signedData?.signedUrl) return NextResponse.json({ error: "Player media could not be authorized." }, { status: 502 });
-
-  const range = request.headers.get("range");
-  const upstream = await fetch(signedData.signedUrl, { headers: range ? { Range: range } : undefined });
-  if (!upstream.ok || !upstream.body) return NextResponse.json({ error: "Player media could not be loaded." }, { status: 502 });
-
-  const headers = new Headers({
-    "Accept-Ranges": upstream.headers.get("accept-ranges") ?? "bytes",
-    "Cache-Control": "private, no-store",
-    "Content-Type": upstream.headers.get("content-type") ?? (page ? "image/png" : String(campaign.media?.mimeType ?? "application/octet-stream")),
-    "X-Content-Type-Options": "nosniff",
+  return streamMedia({
+    request, supabase: access.supabase, tenantId: access.tenantId, storagePath,
+    mimeType: page ? "image/png" : String(campaign.media?.mimeType ?? "application/octet-stream"),
+    cacheControl: "private, no-store",
   });
-  for (const name of ["content-length", "content-range"]) {
-    const value = upstream.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-
-  return new Response(upstream.body, { status: upstream.status, headers });
 }
