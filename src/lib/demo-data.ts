@@ -122,12 +122,14 @@ export function demoWorkspace(changes: DemoChanges = { edits: [], orders: {}, de
   const assets = files.map(([title, file, sizeBytes, kind, mimeType], i): MediaAsset => {
     const pagePaths = kind === "document" ? ["/demo/guide-1.png", "/demo/guide-2.png"] : [];
     const storagePath = `/demo/${file}`;
+    const usedIn = campaigns.filter((c) => c.assetId === demoAssetIds[i]);
     return {
-      id: demoAssetIds[i], title, kind, mimeType, sizeBytes, storagePath, pagePaths,
+      id: demoAssetIds[i], title, kind, mimeType, sizeBytes, storagePath, pagePaths, pageUrls: pagePaths,
       createdAt: new Date(now - 7 * 86400000).toISOString(),
       previewUrl: pagePaths[0] ?? storagePath, pageCount: pagePaths.length,
       storageBytes: sizeBytes + (pagePaths.length ? 67953 : 0),
-      campaignCount: campaigns.filter((c) => c.assetId === demoAssetIds[i]).length,
+      campaignCount: usedIn.length,
+      campaigns: usedIn.map(({ id, content }) => ({ id, title: content.title })),
     };
   });
   function playlist(screenId: string) {

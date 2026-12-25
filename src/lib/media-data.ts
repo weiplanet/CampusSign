@@ -15,8 +15,11 @@ export type MediaAsset = {
   previewUrl: string | null;
   pageCount: number;
   pagePaths: string[];
+  /** Where Studio loads each PDF page. Empty for other files. */
+  pageUrls: string[];
   storageBytes: number;
   campaignCount: number;
+  campaigns: { id: string; title: string }[];
 };
 
 export type EditableMediaCampaign = {
@@ -47,7 +50,7 @@ export async function getMediaLibraryData(tenantId: string) {
 
   const [{ data: authData }, { data: assetRows, error: assetError }, { data: screenRows, error: screenError }] = await Promise.all([
     supabase.auth.getUser(),
-    supabase.from("media_assets").select("id,title,kind,mime_type,storage_path,size_bytes,created_at,media_asset_pages(storage_path,size_bytes),campaigns(count)").eq("tenant_id", tenantId).order("created_at", { ascending: false }),
+    supabase.from("media_assets").select("id,title,kind,mime_type,storage_path,size_bytes,created_at,media_asset_pages(storage_path,size_bytes),campaigns(id,title)").eq("tenant_id", tenantId).order("created_at", { ascending: false }),
     supabase.from("screens").select("*").eq("tenant_id", tenantId).order("campus").order("name"),
   ]);
 
@@ -77,7 +80,9 @@ export async function getMediaLibraryData(tenantId: string) {
       pageCount: asset.media_asset_pages?.length ?? 0,
       pagePaths: asset.media_asset_pages.map((page) => page.storage_path),
       storageBytes: asset.media_asset_pages.reduce((total, page) => total + page.size_bytes, asset.size_bytes),
-      campaignCount: asset.campaigns[0].count,
+      pageUrls: asset.media_asset_pages.map((_, index) => `/api/media-assets/${asset.id}/content?page=${index + 1}`),
+      campaignCount: asset.campaigns.length,
+      campaigns: asset.campaigns,
     }) as MediaAsset);
 
   return {
