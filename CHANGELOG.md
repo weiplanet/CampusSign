@@ -35,6 +35,7 @@ See [beta release notes](docs/releases/v0.1.0.md) for installation, upgrade and 
 - Newly invited people appear in the Users list without reloading the page.
 - Long notices shrink to fit the display instead of running off the top and bottom. The Studio preview does the same.
 - The display clock shows the display's local time and keeps running when the slide does not change.
+- A display that loses its connection removes each notice when it ends, including the daily hours of a recurring notice. It used to keep showing the last one. Needs the [offline expiry migration](supabase/migrations/202612240007_offline_expiry.sql) for recurring notices, and each TV reloaded once.
 - Arabic copy reads right to left, and each slide carries its language so Chinese and Japanese use the right character shapes.
 
 ### Security

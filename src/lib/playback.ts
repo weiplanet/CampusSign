@@ -32,6 +32,8 @@ export type PlaybackItem = {
   urgency: "normal" | "important" | "emergency";
   startsAt: string;
   endsAt: string;
+  /** When this showing stops. Missing until its migration is applied. */
+  showsUntil?: string | null;
   displayDurationSeconds: number;
   media: PlayerMedia | null;
   variants: PlayerVariant[];
@@ -47,6 +49,8 @@ export type ActivePlayerPayload = {
   screenPreview?: boolean;
   screen: { id: string; name: string; campus: string; location: string; orientation: "landscape" | "portrait" };
   configVersion: string | null;
+  /** The server's clock when this was sent, because a TV's own clock can be wrong. */
+  serverTime?: string;
   playlist: PlaybackPlaylist | null;
 };
 
@@ -84,4 +88,11 @@ export function buildPlaybackSlides(playlist: PlaybackPlaylist | null): Playback
 export function playbackSignature(payload: ActivePlayerPayload): string {
   const itemIds = payload.playlist?.items.map((item) => item.id).join(",") ?? "";
   return `${payload.configVersion ?? "none"}:${itemIds}`;
+}
+
+/** Leaves out items that have stopped showing. Returns the same payload when there are none. */
+export function withoutEndedItems(payload: ActivePlayerPayload, serverNow: number): ActivePlayerPayload {
+  if (!payload.playlist) return payload;
+  const items = payload.playlist.items.filter((item) => !(Date.parse(item.showsUntil ?? item.endsAt) <= serverNow));
+  return items.length === payload.playlist.items.length ? payload : { ...payload, playlist: { ...payload.playlist, items } };
 }

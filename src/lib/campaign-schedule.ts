@@ -115,6 +115,13 @@ export function nextShowing({ startsAt, endsAt, timezone, repeat }: CampaignSche
   return null;
 }
 
+/** When a campaign that is showing now stops, for this day's hours or for good. */
+export function showsUntil({ endsAt, timezone, repeat }: CampaignSchedule, now: Date): string | null {
+  if (!endsAt || !repeat) return endsAt;
+  const closes = zonedDateTimeLocalToIso(`${toZonedDateTimeLocal(now.toISOString(), timezone).slice(0, 10)}T${repeat.until}`, timezone);
+  return closes && Date.parse(closes) < Date.parse(endsAt) ? closes : endsAt;
+}
+
 /** True when publishing this would put it on no screen, now or later. */
 export function neverShows(schedule: CampaignSchedule, now: Date = new Date()) {
   return hasEnded(schedule.endsAt, now)

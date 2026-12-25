@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFitText } from "@/components/use-fit-text";
 import { languageDirection } from "@/lib/campaign-content";
-import { buildPlaybackSlides, playbackSignature, type ActivePlayerPayload, type PlaybackSlide } from "@/lib/playback";
+import { buildPlaybackSlides, playbackSignature, withoutEndedItems, type ActivePlayerPayload, type PlaybackSlide } from "@/lib/playback";
 
 type PlayerDisplayProps = {
   initialPayload: ActivePlayerPayload;
@@ -13,7 +13,7 @@ type PlayerDisplayProps = {
   mode?: "live" | "preview";
   backHref?: string;
 };
-type PlayerSlideProps = { outgoing?: boolean; slide: PlaybackSlide | undefined };
+type PlayerSlideProps = { outgoing?: boolean; offline?: boolean; slide: PlaybackSlide | undefined };
 const PLAYER_TRANSITION_MS = 200;
 
 function imageUrlForSlide(slide: PlaybackSlide | undefined): string | null {
@@ -49,7 +49,7 @@ function PlayerTextSlide({ className, outgoing, slide }: { className: string; ou
   );
 }
 
-function PlayerSlide({ outgoing = false, slide }: PlayerSlideProps) {
+function PlayerSlide({ outgoing = false, offline = false, slide }: PlayerSlideProps) {
   const campaign = slide?.campaign;
   const className = `player-slide ${outgoing ? "player-slide--outgoing" : "player-slide--current"}`;
 
@@ -74,7 +74,7 @@ function PlayerSlide({ outgoing = false, slide }: PlayerSlideProps) {
       <div className="player-emblem" aria-hidden="true"><span>C</span><i /><i /></div>
       <p className="eyebrow eyebrow--light">Display ready</p>
       <h1>Waiting for the next<br />campus announcement.</h1>
-      <p>This screen is connected and ready to receive an approved campaign.</p>
+      <p>{offline ? "This screen has lost its connection. New notices will appear when it is back." : "This screen is connected and ready to receive an approved campaign."}</p>
     </section>
   );
 }
@@ -83,6 +83,8 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
   const [payload, setPayload] = useState(initialPayload);
   const [slideIndex, setSlideIndex] = useState(0);
   const [outgoingSlide, setOutgoingSlide] = useState<PlaybackSlide | null>(null);
+  // The server's time minus this page's steady clock. Null until the page has loaded.
+  const serverClock = useRef<number | null>(null);
   const [connectionState, setConnectionState] = useState<"live" | "retrying">("live");
   const slides = useMemo(() => buildPlaybackSlides(payload.playlist), [payload.playlist]);
   const slide = slides[slideIndex % Math.max(slides.length, 1)];
@@ -105,6 +107,7 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
         if (!response.ok) throw new Error("Player refresh failed");
         const nextPayload = (await response.json()) as ActivePlayerPayload;
         if (!active) return;
+        if (nextPayload.serverTime) serverClock.current = Date.parse(nextPayload.serverTime) - performance.now();
         setPayload((current) => playbackSignature(current) === playbackSignature(nextPayload) ? current : nextPayload);
         setConnectionState("live");
       } catch {
@@ -116,6 +119,18 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
     document.addEventListener("visibilitychange", onVisible);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [mode, screenId]);
+
+  // The server stops sending a notice when it ends. This covers a lost connection, and
+  // the next successful refresh restores whatever should be showing.
+  useEffect(() => {
+    if (mode === "preview" || !initialPayload.serverTime) return;
+    serverClock.current ??= Date.parse(initialPayload.serverTime) - performance.now();
+    const timer = window.setInterval(() => {
+      const serverNow = serverClock.current! + performance.now();
+      setPayload((current) => withoutEndedItems(current, serverNow));
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [mode, initialPayload.serverTime]);
 
   useEffect(() => {
     if (!slideId || !slideDurationSeconds || slides.length < 2) return;
@@ -144,9 +159,9 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
       <div className="player-topline"><span className={connectionState === "retrying" ? "is-retrying" : ""}><i /> {mode === "preview" ? "Campaign preview" : connectionState === "retrying" ? "Reconnecting" : payload.screenPreview ? "Screen preview" : "CampusSign display"}</span><span>{payload.screen.campus} · {payload.screen.name}</span></div>
       <div className="player-stage">
         {outgoingSlide ? <PlayerSlide key={outgoingSlide.id} outgoing slide={outgoingSlide} /> : null}
-        <PlayerSlide key={slide?.id ?? "empty"} slide={slide} />
+        <PlayerSlide key={slide?.id ?? "empty"} offline={connectionState === "retrying"} slide={slide} />
       </div>
-      <div className="player-footer"><span>{payload.screen.location}</span><PlayerClock /><span aria-live="polite">{mode === "preview" ? backHref ? <Link href={backHref}>Return to campaign</Link> : "Campaign preview" : connectionState === "retrying" ? "Keeping last approved message" : slide ? "Published playlist" : "Standing by"}</span></div>
+      <div className="player-footer"><span>{payload.screen.location}</span><PlayerClock /><span aria-live="polite">{mode === "preview" ? backHref ? <Link href={backHref}>Return to campaign</Link> : "Campaign preview" : connectionState === "retrying" && slide ? "Keeping last approved message" : slide ? "Published playlist" : "Standing by"}</span></div>
     </main>
   );
 }

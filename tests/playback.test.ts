@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPlaybackSlides, playbackSignature, type ActivePlayerPayload, type PlaybackPlaylist } from "../src/lib/playback.ts";
+import { buildPlaybackSlides, playbackSignature, withoutEndedItems, type ActivePlayerPayload, type PlaybackPlaylist } from "../src/lib/playback.ts";
 
 const playlist: PlaybackPlaylist = {
   id: "playlist-1",
@@ -86,4 +86,19 @@ test("changes the playback signature when the active item set changes", () => {
     ...payload,
     playlist: { ...playlist, items: playlist.items.slice(1) },
   }));
+});
+
+test("a display drops each notice when its own showing stops", () => {
+  const [welcome, event] = playlist.items;
+  const payload: ActivePlayerPayload = {
+    screen: { id: "s", name: "Reception", campus: "Toronto", location: "Desk", orientation: "landscape" }, configVersion: "v1",
+    playlist: { ...playlist, items: [{ ...welcome, showsUntil: "2026-07-17T13:00:00.000Z" }, event] },
+  };
+  const shown = (now: string) => withoutEndedItems(payload, Date.parse(now));
+  assert.equal(shown("2026-07-17T12:59:59.000Z"), payload, "Nothing ended, so nothing should redraw");
+  const later = shown("2026-07-17T13:00:00.000Z");
+  assert.deepEqual(later.playlist?.items.map((item) => item.id), ["item-event"], "Without a stop time the overall end applies");
+  assert.notEqual(playbackSignature(later), playbackSignature(payload), "The next refresh must be able to restore it");
+  assert.deepEqual(shown("2026-07-18T00:00:00.000Z").playlist?.items, []);
+  assert.equal(withoutEndedItems({ ...payload, playlist: null }, Date.now()).playlist, null);
 });
