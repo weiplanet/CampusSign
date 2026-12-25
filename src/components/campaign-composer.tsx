@@ -107,7 +107,7 @@ export function CampaignComposer({ tenantId, screens, timezone, defaultLanguageC
       <CampaignSlidePreview content={content} targetScreens={screens.filter((screen) => selectedScreenIds.includes(screen.id))} />
       <aside className="target-card" aria-labelledby="target-title">
         <h2 id="target-title">{screens.length} screen{screens.length === 1 ? "" : "s"} across {campusCount} campus{campusCount === 1 ? "" : "es"}</h2><p>Choose the displays this announcement should reach.</p>
-        <ScreenTargets screens={screens} selectedIds={selectedScreenIds} onToggle={toggleScreen} />
+        <ScreenTargets screens={screens} selectedIds={selectedScreenIds} onToggle={toggleScreen} onChange={setSelectedScreenIds} />
       </aside>
       </div>
     </div>

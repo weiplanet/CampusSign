@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { campaignDisplayState, rotationKindLabel, urgencyLabel } from "@/lib/campaign-display";
 import { hasEnded, neverShows, repeatProblem, toZonedDateTimeLocal, zonedDateTimeLocalToIso, type WeeklyRepeat } from "@/lib/campaign-schedule";
 import { RepeatFields } from "@/components/repeat-fields";
+import { ScreenGroupButtons } from "@/components/screen-group-buttons";
 import { screenStatusLabel } from "@/lib/screen-status";
 import type { Screen } from "@/lib/demo-data";
 import type { EditableMediaCampaign, MediaAsset } from "@/lib/media-data";
@@ -445,6 +446,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
             <FieldSet className="media-screen-picker">
               <FieldLegend>{selectedScreenIds.length} target screen{selectedScreenIds.length === 1 ? "" : "s"}</FieldLegend>
               <FieldDescription>Choose where this approved media should enter the rotation.</FieldDescription>
+              <ScreenGroupButtons screens={screens} selectedIds={selectedScreenIds} onChange={setSelectedScreenIds} />
               <FieldGroup data-slot="checkbox-group">{screens.map((screen) => <Field className="target-option" orientation="horizontal" key={screen.id}><Checkbox id={`target-${screen.id}`} checked={selectedScreenIds.includes(screen.id)} onCheckedChange={() => toggleScreen(screen.id)} /><FieldLabel className="screen-choice-label" htmlFor={`target-${screen.id}`}><span><b>{screen.name}</b><small>{screen.campus} · {screen.location}</small>{screen.phoneSlug ? <small className="public-note">Public page. Leave out names and personal details.</small> : <small className="target-status"><span className={`status-dot status-dot--${screen.status}`} aria-hidden="true" />{screenStatusLabel(screen.status)}</small>}</span></FieldLabel></Field>)}</FieldGroup>
             </FieldSet>
           </div>

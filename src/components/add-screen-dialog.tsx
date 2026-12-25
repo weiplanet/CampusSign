@@ -140,7 +140,7 @@ export function AddScreenDialog({ tenantId, canCreate, configured, workspaceTime
             <Field>
               <FieldLabel htmlFor="screen-tags">Tags</FieldLabel>
               <Input id="screen-tags" name="tags" placeholder="Public, Entrance, Students" />
-              <FieldDescription>Separate tags with commas. Use up to 10.</FieldDescription>
+              <FieldDescription>Separate tags with commas. Use up to 10. Screens that share a tag can be chosen together.</FieldDescription>
             </Field></>}
             <Field>
               <FieldLabel htmlFor="screen-timezone">Local timezone</FieldLabel>

@@ -102,6 +102,7 @@ const { templateId } = await request("/api/templates", "POST", { tenantId, templ
 await request("/api/templates", "POST", { tenantId, template }, 409);
 await request("/api/templates", "POST", { tenantId, template: { ...template, name: " " } }, 400);
 assert.match(await composer(), /Garden wording/);
+assert.match(await composer(), /Choose screens by campus or tag/);
 await request("/api/templates", "DELETE", { tenantId, templateId });
 await request("/api/templates", "DELETE", { tenantId, templateId }, 404);
 await request("/api/templates", "DELETE", { tenantId, templateId: "ef000000-0000-4000-8000-000000000001" });

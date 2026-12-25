@@ -154,7 +154,7 @@ export function CampaignEditor({ tenantId, campaignId, initialContent, initialSc
         <h2>Where this runs</h2>
         {reachNote ? <p className="campaign-reach campaign-reach--block">{reachNote}</p> : null}
         <dl><div><dt>Status</dt><dd>{stateLabel}</dd></div><div><dt>Languages</dt><dd>{content.copyBlocks.length}</dd></div><div><dt>Timezone</dt><dd>{content.timezone}</dd></div></dl>
-        <ScreenTargets screens={screens} selectedIds={selectedScreenIds} disabled={!canEdit} onToggle={toggleScreen} />
+        <ScreenTargets screens={screens} selectedIds={selectedScreenIds} disabled={!canEdit} onToggle={toggleScreen} onChange={(screenIds) => { setSelectedScreenIds(screenIds); setSuccess(null); }} />
       </aside>
       </div>
     </div>

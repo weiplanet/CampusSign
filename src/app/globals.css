@@ -514,8 +514,13 @@ input:-webkit-autofill, input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0
 .proposal-summary dl div { display: grid; grid-template-columns: 95px 1fr; gap: 10px; border-bottom: 1px solid #e9ebec; padding: 11px 0; font-size: 13px; }.proposal-summary dl div:last-child { border: 0; }
 .proposal-summary dt { color: var(--muted); }.proposal-summary dd { margin: 0; font-weight: 700; }
 .resolved-targets { display: grid; gap: 5px; }.resolved-targets > strong { margin-bottom: 5px; font-size: 13px; }
-.resolved-targets > div { display: grid; grid-template-columns: 10px 1fr; align-items: center; gap: 10px; border-radius: 6px; padding: 8px 5px; background: #f4f5f6; }
 .resolved-targets p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }.resolved-targets p { display: grid; gap: 2px; }.resolved-targets b { color: var(--ink); font-size: 13px; }.resolved-targets small { font-size: 12px; }
+.screen-groups { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.screen-groups button { min-height: 36px; border: 1px solid #d5d9dc; border-radius: 8px; padding: 0 11px; background: white; color: var(--ink-2); font-size: 13px; font-weight: 700; text-align: start; cursor: pointer; }
+.screen-groups button span { color: var(--muted); font-weight: 500; }
+.screen-groups button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: white; }
+.screen-groups button[aria-pressed="true"] span { color: inherit; }
+.screen-groups button:disabled { opacity: .6; cursor: default; }
 /* One affordance per row: the checkbox selects, and the status dot moves beside the
    word it means, so a dot next to a checkbox is no longer read as a second control. */
 .target-option { display: grid; grid-template-columns: 16px 1fr; align-items: start; gap: 10px; border-radius: 6px; padding: 8px 5px; cursor: pointer; }
