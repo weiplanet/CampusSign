@@ -93,6 +93,7 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
   const slideId = slide?.id;
   const slideDurationSeconds = slide?.durationSeconds;
   const campaign = slide?.campaign;
+  const idle = !slides.length;
 
   useEffect(() => {
     if (mode === "preview") return;
@@ -114,11 +115,13 @@ export function PlayerDisplay({ initialPayload, screenId, mode = "live", backHre
         if (active) setConnectionState("retrying");
       }
     }
+    // When the last notice ends, ask what is next instead of waiting for the next check.
+    if (idle) void refresh();
     const timer = window.setInterval(() => { void refresh(); }, 5_000);
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [mode, screenId]);
+  }, [idle, mode, screenId]);
 
   // The server stops sending a notice when it ends. This covers a lost connection, and
   // the next successful refresh restores whatever should be showing.

@@ -1,5 +1,5 @@
 import "server-only";
-import type { CampaignContent, SupportedLanguageCode } from "@/lib/campaign-content";
+import { urgencyFrom, type CampaignContent, type SupportedLanguageCode, type Urgency } from "@/lib/campaign-content";
 import { repeatFromRow, type CampaignSchedule } from "@/lib/campaign-schedule";
 import type { Screen } from "@/lib/demo-data";
 import { getDemo } from "@/lib/demo-session";
@@ -12,7 +12,7 @@ export type AppRole = "owner" | "admin" | "editor" | "viewer";
 export type CampaignSummary = CampaignSchedule & {
   id: string;
   title: string;
-  urgency: "normal" | "important" | "emergency";
+  urgency: Urgency;
   status: "draft" | "approved" | "published" | "expired";
   createdAt: string;
   targetCount: number;
@@ -91,12 +91,11 @@ export async function getStudioCampaigns(tenantId: string, limit = 8) {
   for (const variant of variants ?? []) languageCountByCampaign.set(variant.campaign_id, (languageCountByCampaign.get(variant.campaign_id) ?? 0) + 1);
 
   const campaigns = rows.map((row) => {
-    const urgency = row.urgency;
     const screenIds = targetsByCampaign.get(row.id) ?? [];
     return {
       id: row.id,
       title: row.title,
-      urgency: urgency === "important" || urgency === "emergency" ? urgency : "normal",
+      urgency: urgencyFrom(row.urgency),
       status: row.status,
       startsAt: row.starts_at,
       endsAt: row.ends_at,
@@ -176,7 +175,7 @@ export async function getCampaignDetail(tenantId: string, campaignId: string) {
 
   const content: CampaignContent = {
     title: row.title,
-    urgency: row.urgency === "important" || row.urgency === "emergency" ? row.urgency : "normal",
+    urgency: urgencyFrom(row.urgency),
     timezone: row.timezone,
     displayDurationSeconds: row.display_duration_seconds,
     startsAt: row.starts_at,

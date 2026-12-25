@@ -21,6 +21,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Urgency } from "@/lib/campaign-content";
 import { campaignDisplayState, rotationKindLabel, urgencyLabel } from "@/lib/campaign-display";
 import { hasEnded, neverShows, repeatProblem, toZonedDateTimeLocal, zonedDateTimeLocalToIso, type WeeklyRepeat } from "@/lib/campaign-schedule";
 import { RepeatFields } from "@/components/repeat-fields";
@@ -97,7 +98,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
   const [selectedAsset, setSelectedAsset] = useState<MediaAsset | null>(() => initialCampaign ? assets.find((asset) => asset.id === initialCampaign.assetId) ?? null : null);
   const [editingCampaignId, setEditingCampaignId] = useState(initialCampaign?.id ?? null);
   const [campaignTitle, setCampaignTitle] = useState(initialCampaign?.title ?? "");
-  const [urgency, setUrgency] = useState<"normal" | "important" | "emergency">(initialCampaign?.urgency ?? "normal");
+  const [urgency, setUrgency] = useState<Urgency>(initialCampaign?.urgency ?? "normal");
   const [timezone, setTimezone] = useState(initialTimezone);
   const [startsAt, setStartsAt] = useState(() => initialCampaign ? toZonedDateTimeLocal(initialCampaign.startsAt, initialTimezone) : wallTimeFromNow(0, defaultTimezone));
   const [endsAt, setEndsAt] = useState(() => initialCampaign ? toZonedDateTimeLocal(initialCampaign.endsAt, initialTimezone) : wallTimeFromNow(24, defaultTimezone));
@@ -429,7 +430,7 @@ export function MediaLibrary({ assets, screens, tenantId, defaultTimezone, confi
             <div className="media-schedule-fields">
               <Field><FieldLabel htmlFor="campaign-title">Campaign title</FieldLabel><Input id="campaign-title" value={campaignTitle} maxLength={100} onChange={(event) => setCampaignTitle(event.target.value)} />{onPhones ? <FieldDescription>Students see this title above the {selectedAsset.kind === "document" ? "PDF" : selectedAsset.kind}.</FieldDescription> : null}</Field>
               <div className="field-row">
-                <Field><FieldLabel htmlFor="campaign-priority">Priority</FieldLabel><Select value={urgency} onValueChange={(value) => setUrgency(value as typeof urgency)}><SelectTrigger id="campaign-priority" className="media-select-trigger"><SelectValue>{(value) => urgencyLabel(value as typeof urgency)}</SelectValue></SelectTrigger><SelectContent alignItemWithTrigger={false}><SelectItem value="normal">Normal</SelectItem><SelectItem value="important">Important</SelectItem><SelectItem value="emergency">Emergency</SelectItem></SelectContent></Select></Field>
+                <Field><FieldLabel htmlFor="campaign-priority">Priority</FieldLabel><Select value={urgency} onValueChange={(value) => setUrgency(value as typeof urgency)}><SelectTrigger id="campaign-priority" className="media-select-trigger"><SelectValue>{(value) => urgencyLabel(value as typeof urgency)}</SelectValue></SelectTrigger><SelectContent alignItemWithTrigger={false}><SelectItem value="normal">Normal</SelectItem><SelectItem value="important">Important</SelectItem><SelectItem value="emergency">Emergency</SelectItem><SelectItem value="standby">Standby (if nothing else is on)</SelectItem></SelectContent></Select></Field>
                 <Field><FieldLabel htmlFor="campaign-duration">{selectedAsset.kind === "document" ? "Seconds per PDF page" : "Display duration (seconds)"}</FieldLabel><Input id="campaign-duration" type="number" min="5" max="3600" value={duration} onChange={(event) => setDuration(Math.max(5, Math.min(3600, Number(event.target.value) || 5)))} /></Field>
               </div>
               <div className="field-row">

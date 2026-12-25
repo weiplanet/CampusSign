@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { urgencies } from "@/lib/campaign-content";
 import { campaignDisplayState } from "@/lib/campaign-display";
 import { getDemo } from "@/lib/demo-session";
 import { validPhoneSlug, type PhoneMedia, type PhonePage } from "@/lib/phone-notices";
@@ -28,10 +29,12 @@ export const getPhonePage = cache(async (slug: string): Promise<{ page: PhonePag
     const screen = screens.find((item) => item.phoneSlug === slug);
     if (!screen) return { page: null, failed: false };
     const now = new Date();
-    const rank = { emergency: 0, important: 1, normal: 2 };
-    const notices = playlist(screen.id)
+    const live = playlist(screen.id)
       .filter(({ status, content }) => campaignDisplayState({ status, ...content }, now).key === "live")
-      .sort((a, b) => rank[a.content.urgency] - rank[b.content.urgency])
+      .sort((a, b) => urgencies.indexOf(b.content.urgency) - urgencies.indexOf(a.content.urgency));
+    const notices = live
+      // Standby notices are only for when there is nothing else.
+      .filter(({ content }) => content.urgency !== "standby" || live[0].content.urgency === "standby")
       .map(({ content, assetId }) => {
         const asset = assets.find((item) => item.id === assetId);
         const media: PhoneMedia | null = asset ? {

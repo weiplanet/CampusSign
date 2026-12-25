@@ -33,7 +33,7 @@ export default async function SchoolNoticesPage({ params }: PhonePageProps) {
       const copy = phoneVariant(notice, languages, page.defaultLanguageCode);
       const words = phoneWords[copy.languageCode] ?? phoneWords.en;
       return <article key={index} className={`phone-notice phone-notice--${notice.urgency}`} lang={copy.languageCode} dir={languageDirection(copy.languageCode)}>
-        {notice.urgency === "normal" ? null : <strong className="phone-notice-label">{words[notice.urgency]}</strong>}
+        {notice.urgency === "normal" || notice.urgency === "standby" ? null : <strong className="phone-notice-label">{words[notice.urgency]}</strong>}
         <h2>{copy.headline}</h2>
         <p>{copy.body}</p>
       </article>;

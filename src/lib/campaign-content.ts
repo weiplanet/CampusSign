@@ -21,6 +21,20 @@ export function languageDirection(languageCode: string): "rtl" | "ltr" {
   return languageCode === "ar" ? "rtl" : "ltr";
 }
 
+/** Lowest first. A screen shows only the highest of these that is live. */
+export const urgencies = ["standby", "normal", "important", "emergency"] as const;
+export type Urgency = (typeof urgencies)[number];
+
+export function urgencyFrom(value: unknown): Urgency {
+  return urgencies.find((urgency) => urgency === value) ?? "normal";
+}
+
+/** The items a screen shows now, given everything that is live on it. */
+export function highestUrgency<T extends { urgency: Urgency }>(items: T[]): T[] {
+  const highest = Math.max(...items.map((item) => urgencies.indexOf(item.urgency)));
+  return items.filter((item) => urgencies.indexOf(item.urgency) === highest);
+}
+
 export type CampaignCopyBlock = {
   languageCode: SupportedLanguageCode;
   languageName: string;
@@ -30,7 +44,7 @@ export type CampaignCopyBlock = {
 
 export type CampaignContent = CampaignSchedule & {
   title: string;
-  urgency: "normal" | "important" | "emergency";
+  urgency: Urgency;
   displayDurationSeconds: number;
   copyBlocks: CampaignCopyBlock[];
 };
@@ -76,7 +90,7 @@ export function duplicateCampaignContent(content: CampaignContent): CampaignCont
 export function parseCampaignFields(value: unknown, maxSeconds = 60): Omit<CampaignContent, "copyBlocks"> {
   if (!isObject(value)) throw new Error("The campaign content is invalid.");
   if (!isBoundedString(value.title, 1, 100)) throw new Error("Campaign title is invalid.");
-  if (!(["normal", "important", "emergency"] as unknown[]).includes(value.urgency)) throw new Error("Campaign urgency is invalid.");
+  if (!(urgencies as readonly unknown[]).includes(value.urgency)) throw new Error("Campaign urgency is invalid.");
   if (!isBoundedString(value.timezone, 1, 80)) throw new Error("Campaign timezone is invalid.");
   if (!Number.isInteger(value.displayDurationSeconds) || Number(value.displayDurationSeconds) < 5 || Number(value.displayDurationSeconds) > maxSeconds) throw new Error("Display duration is invalid.");
   if (!isIsoDateOrNull(value.startsAt) || !isIsoDateOrNull(value.endsAt)) throw new Error("Campaign schedule is invalid.");
@@ -86,7 +100,7 @@ export function parseCampaignFields(value: unknown, maxSeconds = 60): Omit<Campa
   if (repeatProblem(repeat)) throw new Error("Campaign repeat is invalid.");
   return {
     title: value.title,
-    urgency: value.urgency as CampaignContent["urgency"],
+    urgency: value.urgency as Urgency,
     timezone: value.timezone,
     displayDurationSeconds: Number(value.displayDurationSeconds),
     startsAt: value.startsAt,

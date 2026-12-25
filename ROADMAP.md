@@ -4,7 +4,6 @@ These are proposed priorities, not release commitments. See the [README](README.
 
 ## Next workflows
 
-- Configure standby content.
 - Cache approved playback across restarts while respecting schedule expiry.
 
 ## School notices on phones

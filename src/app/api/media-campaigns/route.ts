@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { saveDemoCampaign } from "@/lib/demo-session";
-import type { CampaignContent } from "@/lib/campaign-content";
+import { urgencies, type CampaignContent } from "@/lib/campaign-content";
 import { repeatArguments, repeatProblem, type WeeklyRepeat } from "@/lib/campaign-schedule";
 
 type MediaCampaignRequest = {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       || typeof body.endsAt !== "string" || Number.isNaN(Date.parse(body.endsAt))
       || Date.parse(body.endsAt) <= Date.parse(body.startsAt)
       || repeatProblem(body.repeat ?? null)
-      || typeof body.urgency !== "string" || !["normal", "important", "emergency"].includes(body.urgency)
+      || typeof body.urgency !== "string" || !(urgencies as readonly string[]).includes(body.urgency)
       || !Number.isInteger(body.displayDurationSeconds) || Number(body.displayDurationSeconds) < 5 || Number(body.displayDurationSeconds) > 3600
       || !Array.isArray(body.screenIds) || !body.screenIds.length || !body.screenIds.every((id) => typeof id === "string" && UUID_PATTERN.test(id))) {
       return NextResponse.json({ error: "Review the campaign title, schedule, duration, and target screens." }, { status: 400 });
