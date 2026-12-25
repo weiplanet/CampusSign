@@ -24,6 +24,18 @@ begin
 end;
 $$;
 
+-- A TV without a connection takes a notice down at this time.
+do $$
+declare
+  ends constant timestamptz := '2027-01-29 22:00Z';
+begin
+  if public.campaign_shows_until(ends, null, 'nowhere', '2026-12-14 13:30Z') <> ends then raise exception 'Wrong stop without a repeat'; end if;
+  if public.campaign_shows_until(ends, '09:00', 'America/Toronto', '2026-12-14 13:30Z') <> '2026-12-14 14:00Z' then raise exception 'Wrong stop for the day'; end if;
+  if public.campaign_shows_until(ends, '21:00', 'America/Toronto', '2026-12-14 01:30Z') <> '2026-12-14 02:00Z' then raise exception 'The day is not local'; end if;
+  if public.campaign_shows_until('2026-12-14 13:45Z', '09:00', 'America/Toronto', '2026-12-14 13:30Z') <> '2026-12-14 13:45Z' then raise exception 'Shown past the end'; end if;
+end;
+$$;
+
 create function pg_temp.repeat_of(campaign uuid) returns text language sql as $$
   select repeat_days::text || ' ' || repeat_from || ' ' || repeat_until from public.campaigns where id = campaign;
 $$;
@@ -66,6 +78,9 @@ begin
     '[{"languageCode":"en","languageName":"English","headline":"Every week","body":"B"}]',
     array['11111111-1111-4111-8111-111111111111', (select id from ids where name = 'phones')]::uuid[], array[today], '00:00', '24:00');
   if not pg_temp.on_tv(notice) then raise exception 'Repeating notice is missing from the TV'; end if;
+  if (select (item->>'showsUntil')::timestamptz from jsonb_array_elements(public.preview_screen_playback('11111111-1111-4111-8111-111111111111')#>'{payload,playlist,items}') item
+      where item->>'campaignId' = notice::text) is distinct from (now() at time zone 'UTC')::date::timestamp at time zone 'UTC' + interval '1 day'
+    then raise exception 'The TV is not told when the notice stops'; end if;
   if public.phone_notices('test-repeat')::text not like '%Every week%' then raise exception 'Repeating notice is missing from phones'; end if;
 
   -- Another weekday: gone from both, even though the overall dates still apply.

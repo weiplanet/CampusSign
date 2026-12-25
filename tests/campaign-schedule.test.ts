@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasEnded, neverShows, nextShowing, repeatFromRow, repeatProblem, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "../src/lib/campaign-schedule.ts";
+import { hasEnded, neverShows, nextShowing, repeatFromRow, repeatProblem, showsUntil, toZonedDateTimeLocal, zonedDateTimeLocalToIso } from "../src/lib/campaign-schedule.ts";
 
 test("formats campaign timestamps in their configured timezone", () => {
   assert.equal(toZonedDateTimeLocal("2026-01-15T20:30:00.000Z", "America/Vancouver"), "2026-01-15T12:30");
@@ -81,4 +81,11 @@ test("a repeat needs real days and an end later the same day", () => {
 test("stored times lose their seconds", () => {
   assert.deepEqual(repeatFromRow({ repeat_days: [1], repeat_from: "08:00:00", repeat_until: "09:30:00" }), { days: [1], from: "08:00", until: "09:30" });
   assert.equal(repeatFromRow({ repeat_days: null, repeat_from: null, repeat_until: null }), null);
+});
+
+test("a showing stops at the end of its hours, or at the notice's end if that is sooner", () => {
+  const now = new Date("2026-12-14T13:30:00.000Z");
+  assert.equal(showsUntil(reminder, now), "2026-12-14T14:00:00.000Z");
+  assert.equal(showsUntil({ ...reminder, endsAt: "2026-12-14T13:45:00.000Z" }, now), "2026-12-14T13:45:00.000Z");
+  assert.equal(showsUntil({ ...reminder, repeat: null }, now), reminder.endsAt);
 });
